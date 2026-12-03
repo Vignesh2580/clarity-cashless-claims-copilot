@@ -1,0 +1,977 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f4">
+  <title>Clarity — Claims copilot</title>
+  <style>
+    :root {
+      --ink: #172b3a;
+      --muted: #71808a;
+      --line: #e7ece9;
+      --paper: #ffffff;
+      --canvas: #f6f7f4;
+      --navy: #183747;
+      --teal: #167a6d;
+      --teal-soft: #e6f4f0;
+      --amber: #a76b16;
+      --amber-soft: #fff3df;
+      --red: #b04c4c;
+      --red-soft: #fff0ed;
+      --blue: #5078a5;
+      --blue-soft: #edf3fa;
+      --shadow: 0 8px 26px rgba(27, 49, 59, .055);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--canvas); }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 248px; flex: 0 0 248px; background: #193847; color: #eaf3f3;
+      display: flex; flex-direction: column; padding: 25px 16px 18px; min-height: 100vh;
+    }
+    .brand { display:flex; align-items:center; gap:11px; padding: 0 10px 31px; }
+    .brand-mark { display:grid; place-items:center; width:36px; height:36px; border-radius:12px; color:#173847; background:#aee4d4; }
+    .brand-mark svg { width:21px; height:21px; }
+    .brand-name { font-size:17px; font-weight:750; letter-spacing:-.4px; }
+    .brand-sub { font-size:10px; text-transform:uppercase; letter-spacing:1.55px; color:#a3b8bd; margin-top:2px; }
+    .workspace-label { padding: 0 11px 9px; color:#91a9af; font-size:10px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; }
+    .nav { display:grid; gap:5px; }
+    .nav-item { width:100%; display:flex; align-items:center; gap:12px; padding:10px 12px; border:0; border-radius:9px; color:#bfd0d3; background:transparent; text-align:left; font-size:13px; font-weight:550; }
+    .nav-item:hover { background:#234655; color:white; }
+    .nav-item.active { color:#fff; background:#2a5260; box-shadow:inset 3px 0 #91dbc4; }
+    .nav-item svg { width:17px; height:17px; opacity:.87; }
+    .nav-count { margin-left:auto; background:#365d69; border-radius:20px; padding:2px 7px; color:#d5e6e5; font-size:10px; }
+    .side-spacer { flex:1; }
+    .side-card { margin: 0 5px 17px; padding:14px 13px; border:1px solid #345361; border-radius:11px; background:#203f4d; }
+    .side-card-top { display:flex; align-items:center; gap:8px; color:#c8eadd; font-size:11px; font-weight:700; }
+    .pulse { width:7px; height:7px; background:#6dd5ab; border-radius:50%; box-shadow:0 0 0 4px #6dd5ab20; }
+    .pulse.pending { background:#e5b35e; box-shadow:0 0 0 4px #e5b35e20; }
+    .pulse.error { background:#df7777; box-shadow:0 0 0 4px #df777720; }
+    .side-card p { color:#b3c5c8; font-size:11px; line-height:1.55; margin:9px 0 0; }
+    .profile { display:flex; align-items:center; gap:10px; padding:13px 9px 0; border-top:1px solid #355361; }
+    .avatar { display:grid; place-items:center; width:32px; height:32px; flex:0 0 32px; border-radius:50%; color:#24514a; background:#cbe9dc; font-size:11px; font-weight:750; }
+    .profile-name { font-size:11px; font-weight:650; }
+    .profile-role { color:#a3b8bd; font-size:10px; margin-top:2px; }
+    .main { min-width:0; flex:1; }
+    .topbar { height:72px; display:flex; align-items:center; justify-content:space-between; padding:0 34px; background:var(--paper); border-bottom:1px solid var(--line); }
+    .crumb { color:var(--muted); font-size:12px; }
+    .crumb strong { color:var(--ink); font-weight:650; }
+    .top-actions { display:flex; align-items:center; gap:11px; }
+    .icon-button { position:relative; width:35px; height:35px; display:grid; place-items:center; border:1px solid var(--line); border-radius:9px; color:#647782; background:white; }
+    .icon-button svg { width:16px; height:16px; }
+    .notify-dot { position:absolute; width:6px; height:6px; border-radius:50%; right:7px; top:7px; background:#e88567; border:1px solid white; }
+    .top-divider { height:24px; width:1px; background:var(--line); margin:0 2px; }
+    .top-date { color:var(--muted); font-size:11px; }
+    .content { max-width:1510px; margin:0 auto; padding:29px 34px 40px; }
+    .page-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:15px; margin-bottom:23px; }
+    .eyebrow { color:var(--teal); font-weight:750; font-size:10px; letter-spacing:1.3px; text-transform:uppercase; margin-bottom:7px; }
+    h1 { margin:0; letter-spacing:-.9px; font-size:26px; line-height:1.15; font-weight:730; }
+    .subtitle { margin:7px 0 0; color:var(--muted); font-size:12px; line-height:1.55; }
+    .heading-actions { display:flex; gap:9px; align-items:center; }
+    .btn { border:1px solid #dfe7e4; border-radius:8px; background:#fff; color:#36505d; padding:9px 13px; font-size:11px; font-weight:650; display:inline-flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap; transition:.15s ease; }
+    .btn:hover { border-color:#b6cec6; transform:translateY(-1px); }
+    .btn svg { width:14px; height:14px; }
+    .btn.primary { color:#fff; border-color:#176f64; background:#176f64; box-shadow:0 3px 8px #176f6425; }
+    .btn.primary:hover { background:#125d55; }
+    .btn.dark { color:white; border-color:#264d5c; background:#264d5c; }
+    .btn.soft { color:#1e7467; background:#eaf5f1; border-color:#d4ebe2; }
+    .btn.danger { color:var(--red); border-color:#f1d4ce; background:#fff9f8; }
+    .btn.small { padding:7px 10px; font-size:10px; }
+    .stats { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:13px; margin-bottom:18px; }
+    .stat-card { min-height:105px; padding:16px 17px; border:1px solid var(--line); background:white; border-radius:11px; box-shadow:var(--shadow); }
+    .stat-top { display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:11px; font-weight:550; }
+    .stat-icon { width:29px; height:29px; display:grid; place-items:center; border-radius:8px; background:#eef4f1; color:#37806e; }
+    .stat-icon svg { width:15px; height:15px; }
+    .stat-value { display:flex; align-items:baseline; gap:8px; margin-top:9px; font-size:25px; letter-spacing:-.7px; font-weight:730; }
+    .stat-trend { color:#23836c; font-size:10px; letter-spacing:0; font-weight:650; }
+    .stat-note { margin-top:3px; color:#98a3a6; font-size:10px; }
+    .dashboard-grid { display:grid; grid-template-columns:minmax(0,1fr) 315px; gap:16px; align-items:start; }
+    .panel { background:white; border:1px solid var(--line); border-radius:11px; box-shadow:var(--shadow); }
+    .dashboard-grid > .panel { min-width:0; }
+    .panel-head { display:flex; justify-content:space-between; align-items:center; padding:16px 18px; border-bottom:1px solid #edf0ee; }
+    .panel-title { font-weight:700; font-size:12px; }
+    .panel-subtitle { color:var(--muted); font-size:10px; margin-top:4px; }
+    .text-link { border:0; background:transparent; color:#187669; font-size:10px; font-weight:700; }
+    .claims-table { width:100%; border-collapse:collapse; text-align:left; }
+    .claims-table th { padding:11px 15px; background:#fafbf9; color:#87949a; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.65px; white-space:nowrap; }
+    .claims-table td { padding:13px 15px; border-top:1px solid #eff2f0; font-size:10px; color:#40535d; white-space:nowrap; }
+    .claims-table tbody tr { cursor:pointer; }
+    .claims-table tbody tr:hover { background:#f8fbf9; }
+    .claim-cell { display:flex; align-items:center; gap:9px; }
+    .claim-avatar { width:28px; height:28px; display:grid; place-items:center; border-radius:8px; background:#edf4f0; color:#477966; font-size:9px; font-weight:750; }
+    .claim-name { color:#253c49; font-weight:670; font-size:10px; }
+    .claim-id { color:#92a0a5; font-size:9px; margin-top:3px; }
+    .status { display:inline-flex; align-items:center; gap:5px; padding:5px 8px; border-radius:30px; font-size:9px; font-weight:700; }
+    .status::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
+    .status.review { color:#a56c1c; background:#fff4df; }
+    .status.query { color:#b04c4c; background:#fff0ed; }
+    .status.approved { color:#247964; background:#e8f5ef; }
+    .status.processing { color:#547da3; background:#edf3fa; }
+    .status.rejected { color:#a34848; background:#fff0ed; }
+    .side-stack { display:grid; gap:14px; }
+    .ai-card { padding:16px; background:#183d4b; border:0; color:#eef9f5; overflow:hidden; position:relative; }
+    .ai-card::after { content:""; position:absolute; right:-33px; top:-46px; width:142px; height:142px; border:1px solid #79bca630; border-radius:50%; box-shadow:0 0 0 18px #79bca610, 0 0 0 37px #79bca608; }
+    .ai-label { display:flex; align-items:center; gap:7px; color:#b8e4d6; font-size:10px; font-weight:750; text-transform:uppercase; letter-spacing:.8px; position:relative; z-index:1; }
+    .ai-label svg { width:15px; height:15px; }
+    .ai-score { display:flex; align-items:center; gap:13px; margin:16px 0 10px; position:relative; z-index:1; }
+    .score-ring { width:53px; height:53px; border:4px solid #65c6a4; border-right-color:#ffffff30; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:750; }
+    .score-desc strong { display:block; font-size:12px; }
+    .score-desc span { color:#b2c8ca; display:block; margin-top:4px; font-size:9px; }
+    .ai-card p { position:relative; z-index:1; margin:0; color:#c4d7d9; font-size:10px; line-height:1.6; }
+    .ai-card .btn { position:relative; z-index:1; margin-top:13px; border:1px solid #426673; color:#def1eb; background:#244c5a; }
+    .journey { padding:0 16px 15px; }
+    .journey .panel-head { margin:0 -16px 4px; }
+    .journey-row { display:grid; grid-template-columns:20px 1fr; gap:10px; min-height:50px; position:relative; }
+    .journey-row:not(:last-child)::before { content:""; position:absolute; left:8px; top:18px; bottom:-3px; width:1px; background:#e1e9e5; }
+    .journey-dot { position:relative; z-index:1; margin-top:3px; width:17px; height:17px; display:grid; place-items:center; border-radius:50%; background:#e8f5ef; color:#338771; }
+    .journey-dot svg { width:10px; height:10px; }
+    .journey-dot.waiting { background:#fff3df; color:#b57a23; }
+    .journey-title { font-size:10px; font-weight:670; }
+    .journey-meta { color:#8d9ba0; font-size:9px; margin-top:3px; line-height:1.4; }
+    .journey-owner { color:#526c74; font-size:9px; margin-top:3px; }
+    .attention { padding:0 16px 14px; }
+    .attention .panel-head { padding-left:0; padding-right:0; }
+    .attention-item { display:flex; align-items:flex-start; gap:9px; padding:9px 0; border-bottom:1px solid #eff2f0; }
+    .attention-item:last-child { border-bottom:0; padding-bottom:0; }
+    .attention-mark { width:22px; height:22px; display:grid; place-items:center; border-radius:7px; color:#a87529; background:#fff5e4; flex:0 0 22px; }
+    .attention-mark svg { width:12px; height:12px; }
+    .attention-item strong { display:block; font-size:9px; }
+    .attention-item span { display:block; margin-top:3px; color:#8d9ba0; font-size:9px; line-height:1.4; }
+    .toolbar { display:flex; align-items:center; gap:9px; }
+    .search { display:flex; align-items:center; gap:7px; min-width:210px; padding:8px 10px; border:1px solid #e3e9e6; border-radius:8px; background:#fff; }
+    .search svg { width:14px; height:14px; color:#89989c; }
+    .search input { width:100%; outline:none; border:0; color:var(--ink); font-size:10px; background:transparent; }
+    .select { padding:8px 10px; border:1px solid #e3e9e6; border-radius:8px; color:#60737a; background:white; font-size:10px; outline:none; }
+    .claims-layout { display:grid; grid-template-columns:minmax(310px, .82fr) minmax(0, 1.5fr); gap:15px; align-items:start; }
+    .claim-list-panel { overflow:hidden; }
+    .claim-list { max-height:calc(100vh - 260px); overflow:auto; }
+    .claim-list-item { display:flex; align-items:center; gap:10px; padding:13px 15px; border-bottom:1px solid #eff2f0; cursor:pointer; }
+    .claim-list-item:hover { background:#f8fbf9; }
+    .claim-list-item.selected { background:#edf7f3; box-shadow:inset 3px 0 #268675; }
+    .list-main { min-width:0; flex:1; }
+    .list-main .claim-name { font-size:11px; }
+    .list-meta { color:#8b999e; font-size:9px; margin-top:4px; }
+    .claim-detail { overflow:hidden; }
+    .detail-top { padding:17px 19px; border-bottom:1px solid #edf0ee; }
+    .detail-topline { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+    .detail-title { display:flex; align-items:center; gap:10px; }
+    .detail-title .claim-avatar { width:36px; height:36px; font-size:11px; }
+    .detail-title h2 { margin:0; font-size:15px; letter-spacing:-.3px; }
+    .detail-title p { margin:4px 0 0; color:#8b999e; font-size:10px; }
+    .detail-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding:14px 19px; border-bottom:1px solid #edf0ee; }
+    .detail-kv span { display:block; color:#8b999e; font-size:9px; margin-bottom:4px; }
+    .detail-kv strong { display:block; font-size:10px; font-weight:650; }
+    .detail-next { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:11px 19px; border-bottom:1px solid #edf0ee; background:#fbfcfa; }
+    .detail-next span { display:block; color:#87969a; font-size:8px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; }
+    .detail-next strong { display:block; margin-top:5px; font-size:10px; font-weight:650; }
+    .detail-body { padding:17px 19px; display:grid; gap:17px; }
+    .detail-section-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; font-size:11px; font-weight:700; }
+    .detail-section-title small { color:#8b999e; font-size:9px; font-weight:500; }
+    .coverage-row { display:grid; grid-template-columns:1fr auto; gap:10px; padding:9px 10px; border:1px solid #edf0ee; border-radius:8px; margin-top:6px; }
+    .coverage-row strong { display:block; font-size:10px; font-weight:650; }
+    .coverage-row p { margin:4px 0 0; color:#7e8d92; font-size:9px; line-height:1.5; }
+    .clause { color:#427a6a; text-decoration:underline dotted; cursor:help; }
+    .check { color:#28816b; font-size:9px; font-weight:700; white-space:nowrap; }
+    .check.warn { color:#a76b16; }
+    .doc-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:7px; }
+    .doc-item { display:flex; align-items:center; gap:8px; padding:9px; border:1px solid #edf0ee; border-radius:8px; }
+    .doc-icon { width:24px; height:24px; display:grid; place-items:center; color:#5f8c7d; background:#eef6f1; border-radius:6px; flex:0 0 24px; }
+    .doc-icon svg { width:13px; height:13px; }
+    .doc-item strong { display:block; font-size:9px; }
+    .doc-item span { display:block; color:#8d9ba0; font-size:8px; margin-top:3px; }
+    .doc-item.missing { border-style:dashed; background:#fffaf0; }
+    .doc-item.missing .doc-icon { background:#fff1d7; color:#ab7828; }
+    .audit-row { display:flex; align-items:flex-start; gap:9px; padding:9px 10px; margin-top:6px; border-radius:8px; background:#fff8eb; border:1px solid #f4e7ca; }
+    .audit-row.red { background:#fff4f1; border-color:#f2ded7; }
+    .audit-row svg { width:14px; height:14px; color:#b78029; flex:0 0 14px; margin-top:1px; }
+    .audit-row.red svg { color:#b45b4e; }
+    .audit-row strong { display:block; color:#574931; font-size:9px; }
+    .audit-row.red strong { color:#6b4340; }
+    .audit-row p { margin:3px 0 0; color:#827969; font-size:9px; line-height:1.5; }
+    .audit-row.red p { color:#8b7370; }
+    .review-box { padding:13px; border:1px solid #dfece5; border-radius:9px; background:#f7fbf8; }
+    .review-head { display:flex; align-items:center; justify-content:space-between; }
+    .review-head strong { font-size:10px; }
+    .confidence { color:#267c66; font-size:10px; font-weight:750; }
+    .review-box p { margin:7px 0 10px; color:#687c7e; font-size:9px; line-height:1.55; }
+    .review-actions { display:flex; gap:7px; }
+    .review-actions .btn { flex:1; padding:8px 7px; }
+    .reviewer-note { width:100%; resize:vertical; min-height:54px; padding:8px 9px; margin:8px 0 7px; border:1px solid #e1e9e4; border-radius:7px; outline:none; font-size:9px; color:var(--ink); }
+    .patient-card { padding:12px; border:1px solid #dfece5; border-radius:9px; background:#f6faf7; }
+    .patient-card .detail-section-title { margin-bottom:6px; }
+    .patient-copy { color:#627772; font-size:9px; line-height:1.6; }
+    .patient-share { display:inline-block; margin-top:8px; padding:5px 7px; border-radius:6px; background:#e8f4ec; color:#327661; font-size:9px; font-weight:700; }
+    .activity { border-top:1px solid #edf0ee; padding-top:13px; }
+    .activity-line { display:flex; gap:9px; margin-top:10px; }
+    .activity-dot { width:7px; height:7px; border-radius:50%; background:#5aa18b; margin:3px 0 0 3px; flex:0 0 7px; }
+    .activity-text { color:#526770; font-size:9px; line-height:1.45; }
+    .activity-text span { display:block; color:#98a3a6; font-size:8px; margin-top:3px; }
+    .empty { color:#8b999e; font-size:10px; text-align:center; padding:24px 12px; }
+    .docs-layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr); gap:15px; }
+    .upload-zone { margin:17px; min-height:190px; padding:28px; display:grid; place-items:center; text-align:center; border:1.5px dashed #cbdcd4; border-radius:11px; background:#f8fbf8; transition:.15s; }
+    .upload-zone.dragover { border-color:#308c77; background:#ecf7f1; }
+    .upload-icon { margin:0 auto 10px; width:42px; height:42px; display:grid; place-items:center; border-radius:12px; color:#36816e; background:#e5f3ed; }
+    .upload-icon svg { width:21px; height:21px; }
+    .upload-zone strong { display:block; font-size:12px; }
+    .upload-zone p { color:#89979b; font-size:10px; margin:6px 0 12px; }
+    .upload-zone .btn { margin:auto; }
+    .file-list { padding:0 17px 17px; display:grid; gap:7px; }
+    .file-list-heading { padding:0 17px 8px; }
+    .file-list-heading .panel-title { font-size:10px; }
+    .file-list-heading .panel-subtitle { line-height:1.45; }
+    .ai-transparency { margin:0 17px 16px; padding:10px; border-radius:8px; background:#f7faf8; color:#73847e; font-size:9px; line-height:1.55; }
+    .ai-transparency strong { color:#406f61; }
+    .file-row { display:flex; align-items:center; gap:9px; padding:9px 10px; border:1px solid #edf0ee; border-radius:8px; }
+    .file-row .doc-icon { width:27px; height:27px; }
+    .file-row > div:nth-child(2) { min-width:0; flex:1; }
+    .file-row strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:9px; }
+    .file-row span { display:block; color:#8b999e; font-size:8px; margin-top:3px; }
+    .file-ready { color:#25806a; font-size:9px; font-weight:700; }
+    .file-actions { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+    .file-actions .btn { padding:5px 8px; font-size:9px; }
+    .file-row .file-detail { color:#778780; }
+    .attached-files { display:grid; gap:6px; margin-top:9px; }
+    .date-evidence { display:block; margin-top:6px; color:#5f7770; font-size:9px; line-height:1.5; }
+    .extract-list { padding:0 17px 17px; }
+    .extract-row { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid #eff2f0; font-size:9px; }
+    .extract-row:last-child { border:0; }
+    .extract-row span { color:#87959a; }
+    .extract-row strong { text-align:right; font-weight:650; }
+    .policy-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:13px; }
+    .policy-card { padding:16px; }
+    .policy-kicker { color:#29816e; font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:.8px; }
+    .policy-card h3 { margin:7px 0 6px; font-size:13px; }
+    .policy-card p { margin:0; color:#73838a; font-size:10px; line-height:1.6; }
+    .policy-ref { display:inline-block; margin-top:11px; padding:5px 7px; border-radius:5px; color:#397563; background:#edf6f1; font-size:9px; font-weight:650; }
+    .policy-note { padding:12px 14px; margin-top:15px; border:1px solid #e7ebd8; background:#fbfbf4; border-radius:9px; color:#717653; font-size:10px; line-height:1.55; }
+    .modal-backdrop { position:fixed; z-index:10; inset:0; display:grid; place-items:center; overflow-y:auto; padding:18px; background:#132c36a8; }
+    .modal { width:min(440px,100%); max-height:calc(100vh - 36px); display:flex; flex-direction:column; background:white; border-radius:13px; box-shadow:0 24px 80px #10293540; overflow:hidden; }
+    .document-modal { width:min(980px,100%); }
+    .document-preview { width:100%; height:min(68vh,760px); min-height:300px; border:1px solid var(--line); border-radius:8px; background:#f7faf8; }
+    .document-preview-image { display:block; max-width:100%; max-height:68vh; margin:auto; object-fit:contain; }
+    .document-preview-text { max-height:68vh; overflow:auto; padding:12px; border-radius:8px; background:#f7faf8; color:#334b54; font:11px/1.6 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .modal-head { display:flex; justify-content:space-between; align-items:center; padding:16px 18px; border-bottom:1px solid var(--line); }
+    .modal-head strong { font-size:13px; }
+    .modal-body { padding:17px 18px; overflow-y:auto; }
+    .modal-body p { color:#71808a; font-size:10px; line-height:1.55; margin:0 0 13px; }
+    .form-label { display:block; color:#5c6e76; font-size:9px; font-weight:700; margin:11px 0 5px; }
+    .form-control { width:100%; padding:9px 10px; border:1px solid #e0e8e4; border-radius:7px; outline:none; font-size:10px; color:#263d49; }
+    .form-control:focus, .reviewer-note:focus, .search:focus-within { border-color:#68ae99; box-shadow:0 0 0 3px #68ae991b; }
+    .modal-foot { display:flex; justify-content:flex-end; gap:8px; padding:12px 18px; border-top:1px solid var(--line); }
+    .analysis-banner { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding:12px 14px; border:1px solid #e6e9d8; border-radius:9px; background:#fbfcf5; color:#52645d; font-size:10px; line-height:1.55; }
+    .analysis-banner.needs-review { border-color:#f0dfc0; background:#fff9ed; }
+    .analysis-banner strong { display:block; margin-bottom:3px; color:#344f49; }
+    .analysis-banner small { flex:0 0 auto; color:#718078; text-align:right; font-size:9px; }
+    .ai-reviewer-brief { padding:13px; border:1px solid #d5e9df; border-radius:9px; background:#f4faf6; }
+    .ai-reviewer-brief.unavailable { border-color:#ecdcbf; background:#fffaf0; }
+    .ai-reviewer-brief h3 { margin:0; font-size:11px; }
+    .ai-reviewer-brief p { margin:6px 0 0; color:#627772; font-size:9px; line-height:1.55; }
+    .ai-recommendation { display:inline-block; margin-top:8px; padding:5px 8px; border-radius:20px; color:#246a5a; background:#e2f1e9; font-size:9px; font-weight:700; }
+    .ai-review-finding { padding:9px 0 0; margin-top:9px; border-top:1px solid #dcebe3; }
+    .ai-review-finding strong { font-size:9px; }
+    .ai-review-finding .citations { color:#477a68; font-size:8px; }
+    .file-status { flex:0 0 auto; max-width:180px; color:#687b75; text-align:right; font-size:9px; }
+    .file-status.warn { color:#a76b16; }
+    .toast { position:fixed; z-index:20; right:22px; bottom:22px; max-width:330px; padding:11px 15px; color:#fff; background:#214f49; border-radius:9px; box-shadow:0 8px 25px #122e2b30; font-size:10px; animation:toast-in .2s ease-out; }
+    @keyframes toast-in { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+    .mobile-menu { display:none; }
+    @media (max-width:1120px) {
+      .sidebar { width:215px; flex-basis:215px; }
+      .content { padding:25px 23px 34px; }
+      .topbar { padding:0 23px; }
+      .page-heading { flex-wrap:wrap; }
+      .heading-actions { margin-left:auto; }
+      .dashboard-grid { grid-template-columns:minmax(0,1fr) 280px; gap:12px; }
+      .claims-table td, .claims-table th { padding-left:10px; padding-right:10px; }
+      .claims-layout { grid-template-columns:minmax(265px,.72fr) minmax(0,1.5fr); }
+    }
+    @media (max-width:850px) {
+      .sidebar { width:66px; flex-basis:66px; padding:18px 9px; }
+      .brand { padding:0 5px 25px; justify-content:center; }
+      .brand-copy, .workspace-label, .nav-item span, .nav-count, .side-card, .profile-copy { display:none; }
+      .nav-item { justify-content:center; padding:11px 0; }
+      .nav-item.active { box-shadow:inset 3px 0 #91dbc4; }
+      .profile { justify-content:center; padding:13px 0 0; }
+      .dashboard-grid { grid-template-columns:1fr; }
+      .side-stack { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .claims-layout { grid-template-columns:1fr; }
+      .claim-list { max-height:250px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .claim-list-item { border-right:1px solid #eff2f0; }
+      .docs-layout { grid-template-columns:1fr; }
+    }
+    @media (max-width:600px) {
+      .sidebar { display:none; position:fixed; z-index:12; inset:0 auto 0 0; width:248px; flex-basis:248px; overflow-y:auto; box-shadow:12px 0 30px #132c3630; }
+      .sidebar.mobile-open { display:flex; }
+      .sidebar.mobile-open .brand { justify-content:flex-start; }
+      .sidebar.mobile-open .brand-copy, .sidebar.mobile-open .workspace-label, .sidebar.mobile-open .side-card, .sidebar.mobile-open .profile-copy { display:block; }
+      .sidebar.mobile-open .nav-item { justify-content:flex-start; padding:10px 12px; }
+      .sidebar.mobile-open .nav-item span { display:block; }
+      .sidebar.mobile-open .nav-count { display:inline-block; }
+      .sidebar.mobile-open .profile { justify-content:flex-start; padding:13px 9px 0; }
+      .topbar { height:58px; padding:0 15px; }
+      .mobile-menu { display:grid; }
+      .top-date, .top-divider { display:none; }
+      .content { padding:21px 14px 28px; }
+      .docs-layout { grid-template-columns:minmax(0,1fr); }
+      .docs-layout > .panel { min-width:0; }
+      .docs-layout .panel-head { flex-wrap:wrap; gap:9px; }
+      .docs-layout .panel-head .select { width:100%; max-width:100%; min-width:0; }
+      .page-heading { align-items:flex-start; flex-direction:column; }
+      h1 { font-size:23px; }
+      .heading-actions { width:100%; }
+      .heading-actions .btn { flex:1; }
+      .stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      .stat-card { min-height:95px; padding:12px; }
+      .stat-value { font-size:22px; }
+      .side-stack { grid-template-columns:1fr; }
+      .claims-table th:nth-child(3), .claims-table td:nth-child(3), .claims-table th:nth-child(4), .claims-table td:nth-child(4) { display:none; }
+      .toolbar { flex-wrap:wrap; width:100%; }
+      .search { flex:1; min-width:145px; }
+      .page-heading:has(.toolbar) { gap:13px; }
+      .claim-list { grid-template-columns:1fr; }
+      .detail-summary { grid-template-columns:repeat(2,1fr); }
+      .detail-next { grid-template-columns:1fr; }
+      .doc-grid, .policy-grid { grid-template-columns:1fr; }
+      .detail-topline { flex-direction:column; }
+      .review-actions { flex-wrap:wrap; }
+      .review-actions .btn { min-width:30%; }
+    }
+    html[data-theme="dark"] {
+      color-scheme:dark;
+      --ink:#e7eef0;
+      --muted:#a5b5bb;
+      --line:#344750;
+      --paper:#1b2b33;
+      --canvas:#111c21;
+      --teal-soft:#203d39;
+      --amber-soft:#3c3120;
+      --red-soft:#3a2928;
+      --blue-soft:#253545;
+      --shadow:0 8px 26px rgba(0,0,0,.2);
+    }
+    html[data-theme="dark"] body,
+    html[data-theme="dark"] .app { background:var(--canvas); color:var(--ink); }
+    html[data-theme="dark"] .topbar,
+    html[data-theme="dark"] .panel,
+    html[data-theme="dark"] .stat-card,
+    html[data-theme="dark"] .modal,
+    html[data-theme="dark"] .icon-button,
+    html[data-theme="dark"] .select,
+    html[data-theme="dark"] .search,
+    html[data-theme="dark"] .form-control,
+    html[data-theme="dark"] .reviewer-note,
+    html[data-theme="dark"] .file-row,
+    html[data-theme="dark"] .coverage-row,
+    html[data-theme="dark"] .doc-item,
+    html[data-theme="dark"] .policy-card {
+      background:var(--paper);
+      border-color:var(--line);
+      color:var(--ink);
+    }
+    html[data-theme="dark"] .panel-head,
+    html[data-theme="dark"] .claims-table th,
+    html[data-theme="dark"] .detail-next,
+    html[data-theme="dark"] .upload-zone,
+    html[data-theme="dark"] .document-preview-text,
+    html[data-theme="dark"] .ai-transparency {
+      background:#17262d;
+      border-color:var(--line);
+      color:var(--ink);
+    }
+    html[data-theme="dark"] .claims-table td,
+    html[data-theme="dark"] .claim-name,
+    html[data-theme="dark"] .crumb strong,
+    html[data-theme="dark"] .panel-title,
+    html[data-theme="dark"] .stat-value,
+    html[data-theme="dark"] .detail-kv strong,
+    html[data-theme="dark"] .detail-title h2,
+    html[data-theme="dark"] .extract-row strong,
+    html[data-theme="dark"] .file-row strong,
+    html[data-theme="dark"] .coverage-row strong,
+    html[data-theme="dark"] .doc-item strong,
+    html[data-theme="dark"] .journey-title,
+    html[data-theme="dark"] .attention-item strong,
+    html[data-theme="dark"] .review-head strong,
+    html[data-theme="dark"] .modal-head strong,
+    html[data-theme="dark"] .form-control,
+    html[data-theme="dark"] .reviewer-note,
+    html[data-theme="dark"] .search input {
+      color:var(--ink);
+    }
+    html[data-theme="dark"] .crumb,
+    html[data-theme="dark"] .subtitle,
+    html[data-theme="dark"] .panel-subtitle,
+    html[data-theme="dark"] .stat-top,
+    html[data-theme="dark"] .stat-note,
+    html[data-theme="dark"] .claims-table th,
+    html[data-theme="dark"] .claims-table td,
+    html[data-theme="dark"] .detail-kv span,
+    html[data-theme="dark"] .detail-title p,
+    html[data-theme="dark"] .detail-next span,
+    html[data-theme="dark"] .coverage-row p,
+    html[data-theme="dark"] .extract-row span,
+    html[data-theme="dark"] .file-row span,
+    html[data-theme="dark"] .doc-item span,
+    html[data-theme="dark"] .journey-meta,
+    html[data-theme="dark"] .journey-owner,
+    html[data-theme="dark"] .activity-text,
+    html[data-theme="dark"] .modal-body p,
+    html[data-theme="dark"] .empty {
+      color:var(--muted);
+    }
+    html[data-theme="dark"] .topbar,
+    html[data-theme="dark"] .panel-head,
+    html[data-theme="dark"] .detail-top,
+    html[data-theme="dark"] .detail-summary,
+    html[data-theme="dark"] .detail-next,
+    html[data-theme="dark"] .activity,
+    html[data-theme="dark"] .modal-head,
+    html[data-theme="dark"] .modal-foot,
+    html[data-theme="dark"] .claims-table td,
+    html[data-theme="dark"] .extract-row,
+    html[data-theme="dark"] .file-row,
+    html[data-theme="dark"] .attention-item {
+      border-color:var(--line);
+    }
+    html[data-theme="dark"] .claims-table tbody tr:hover,
+    html[data-theme="dark"] .claim-list-item:hover { background:#243840; }
+    html[data-theme="dark"] .claim-list-item.selected { background:#203b38; }
+    html[data-theme="dark"] .claim-avatar,
+    html[data-theme="dark"] .stat-icon,
+    html[data-theme="dark"] .doc-icon,
+    html[data-theme="dark"] .upload-icon { background:#243b3a; color:#9bd5c3; }
+    html[data-theme="dark"] .status.review { color:#f1c77f; background:#40351f; }
+    html[data-theme="dark"] .status.query,
+    html[data-theme="dark"] .status.rejected { color:#f0a29b; background:#402927; }
+    html[data-theme="dark"] .status.approved { color:#9ad9bf; background:#203b32; }
+    html[data-theme="dark"] .status.processing { color:#a9c5e1; background:#263849; }
+    html[data-theme="dark"] .btn:not(.primary):not(.soft):not(.danger):not(.dark) {
+      color:var(--ink);
+      background:var(--paper);
+      border-color:var(--line);
+    }
+    html[data-theme="dark"] .btn.soft { color:#a9e0ce; background:#203b38; border-color:#385850; }
+    html[data-theme="dark"] .btn.danger { color:#f0aaa0; background:#382827; border-color:#61403b; }
+    html[data-theme="dark"] .doc-item.missing,
+    html[data-theme="dark"] .audit-row,
+    html[data-theme="dark"] .policy-note,
+    html[data-theme="dark"] .review-box,
+    html[data-theme="dark"] .patient-card,
+    html[data-theme="dark"] .analysis-banner {
+      background:#202f31;
+      border-color:#41504a;
+      color:#d5e0dc;
+    }
+    html[data-theme="dark"] .analysis-banner.needs-review { background:#383222; border-color:#625333; }
+    html[data-theme="dark"] .analysis-banner strong,
+    html[data-theme="dark"] .audit-row strong,
+    html[data-theme="dark"] .audit-row.red strong { color:#e4ece8; }
+    html[data-theme="dark"] .analysis-banner small,
+    html[data-theme="dark"] .analysis-banner,
+    html[data-theme="dark"] .review-box p,
+    html[data-theme="dark"] .patient-copy,
+    html[data-theme="dark"] .audit-row p { color:#b5c3bf; }
+    html[data-theme="dark"] .audit-row.red { background:#382b2a; border-color:#61423d; }
+    html[data-theme="dark"] .policy-ref,
+    html[data-theme="dark"] .patient-share { color:#a9dfca; background:#203b35; }
+    html[data-theme="dark"] .policy-card p,
+    html[data-theme="dark"] .policy-note { color:#c1ceca; }
+    html[data-theme="dark"] .form-label { color:#c2d0d4; }
+    html[data-theme="dark"] .search input::placeholder,
+    html[data-theme="dark"] .reviewer-note::placeholder { color:#879aa1; }
+    html[data-theme="dark"] .ai-reviewer-brief { background:#1c302c; border-color:#36564b; }
+    html[data-theme="dark"] .ai-reviewer-brief.unavailable { background:#383222; border-color:#625333; }
+    html[data-theme="dark"] .ai-reviewer-brief p { color:#b5c3bf; }
+    html[data-theme="dark"] .ai-recommendation { color:#a9dfca; background:#203b35; }
+    html[data-theme="dark"] .ai-review-finding { border-color:var(--line); }
+    html[data-theme="dark"] .ai-review-finding .citations { color:#9bd5c3; }
+    html[data-theme="dark"] .docs-layout aside > .ai-transparency strong { color:#a9dfca !important; }
+    @media (max-width:600px) {
+      html[data-theme="dark"] .docs-layout aside > .ai-transparency { background:#17262d !important; color:#b5c3bf !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v18M3 12h18"/><path d="M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" opacity=".38"/></svg></div>
+        <div class="brand-copy"><div class="brand-name">clarity</div><div class="brand-sub">claims copilot</div></div>
+      </div>
+      <div class="workspace-label">Workspace</div>
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-item active" data-page="overview" aria-label="Overview" title="Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/></svg><span>Overview</span></button>
+        <button class="nav-item" data-page="claims" aria-label="Claims queue" title="Claims queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v6h6M9 13h7M9 17h7"/></svg><span>Claims queue</span><span class="nav-count" id="queue-count">3</span></button>
+        <button class="nav-item" data-page="documents" aria-label="Documents and analysis" title="Documents and analysis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z"/><path d="M4 6h12M8 10h8M8 14h6"/></svg><span>Documents</span></button>
+        <button class="nav-item" data-page="policy" aria-label="Policy and rules" title="Policy and rules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Policy &amp; rules</span></button>
+      </nav>
+      <div class="side-spacer"></div>
+      <div class="side-card"><div class="side-card-top"><span class="pulse"></span><span id="engine-status">Connecting to local server</span></div><p id="engine-description">Local document extraction, policy rules and audit storage.</p></div>
+      <div class="profile"><div class="avatar">AM</div><div class="profile-copy"><div class="profile-name">Aarav Mehta</div><div class="profile-role">Claims reviewer</div></div></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:12px">
+          <button class="icon-button mobile-menu" aria-label="Toggle navigation" onclick="toggleMobileMenu()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+          <div class="crumb">Workspace <span style="color:#bdc6c7;margin:0 7px">/</span> <strong id="breadcrumb">Overview</strong></div>
+        </div>
+        <div class="top-actions">
+          <span class="top-date" id="today-label"></span><span class="top-divider"></span>
+          <button class="icon-button" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false" onclick="toggleTheme()"></button>
+          <button class="icon-button" aria-label="Notifications" onclick="showToast('You’re all caught up — no new notifications.')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i class="notify-dot"></i></button>
+          <button class="icon-button" aria-label="Help" onclick="openHelp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.2c-.8 1.2-2.3 1.4-2.3 3M12 17.5v.1"/></svg></button>
+        </div>
+      </header>
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+  <input id="file-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.docx,.xlsx,.txt,.md,.csv,.json" multiple hidden>
+  <div id="overlay"></div>
+  <script>
+    const seedClaims = [
+      { id:"CLM-2026-0418", name:"Priya Nair", initials:"PN", procedure:"Cataract surgery", hospital:"CityCare Hospital", city:"Bengaluru", date:"18 Apr 2026", amount:68400, status:"In review", owner:"Medical reviewer", pending:"Review medical necessity", delay:"Awaiting clinical review", confidence:92, policy:"HealthSecure Plus", member:"HS-208419", admission:"16 Apr 2026", discharge:"18 Apr 2026", docs:["Discharge summary","Itemized bill","Investigation reports","Pre-authorization"], missing:["Final pharmacy bill"], anomalies:[{title:"Pharmacy bill not attached",detail:"₹8,400 in pharmacy charges need an itemized pharmacy bill before settlement.",type:"warn"}], activity:[{text:"AI review completed. Coverage matched; one supporting document is missing.",time:"Today, 10:42 AM"},{text:"Discharge summary and final bill uploaded by CityCare Hospital.",time:"Today, 9:18 AM"}], clauses:[{title:"Cataract procedure benefit",text:"Cataract surgery is covered under day-care procedures when medically indicated and performed at a network hospital.",ref:"Section 4.2 · Day-care treatments",state:"Covered"},{title:"Room entitlement",text:"Eligible room category: single private room. Proportionate deductions apply for room upgrades.",ref:"Section 6.1 · Room rent limits",state:"Within limit"},{title:"Waiting period",text:"Specified procedures are subject to a 24-month waiting period from policy commencement.",ref:"Section 3.4 · Specific waiting periods",state:"Satisfied"}]},
+      { id:"CLM-2026-0417", name:"Rahul Deshmukh", initials:"RD", procedure:"Acute appendicitis", hospital:"Northstar Medical Centre", city:"Pune", date:"18 Apr 2026", amount:142750, status:"Query raised", owner:"Hospital billing desk", pending:"Upload itemized implant invoice", delay:"Requested supporting invoice", confidence:78, policy:"HealthSecure Plus", member:"HS-208105", admission:"15 Apr 2026", discharge:"18 Apr 2026", docs:["Discharge summary","Itemized bill","Investigation reports"], missing:["Implant invoice","Pharmacy bill"], anomalies:[{title:"Possible duplicate charge",detail:"Laparoscopic consumables appear twice on the itemized bill (₹12,600). Please verify before settlement.",type:"red"}], activity:[{text:"Query sent to Northstar Medical Centre for invoice and duplicate-line clarification.",time:"Today, 9:55 AM"},{text:"AI detected a repeated laparoscopic consumables line item.",time:"Today, 9:49 AM"}], clauses:[{title:"Hospitalization benefit",text:"Reasonable and customary inpatient expenses are covered for eligible hospitalization.",ref:"Section 4.1 · Inpatient care",state:"Covered"},{title:"Room entitlement",text:"Eligible room category: single private room. Proportionate deductions apply for room upgrades.",ref:"Section 6.1 · Room rent limits",state:"Review required"},{title:"Waiting period",text:"Specified procedures are subject to a 24-month waiting period from policy commencement.",ref:"Section 3.4 · Specific waiting periods",state:"Satisfied"}]},
+      { id:"CLM-2026-0416", name:"Ananya Iyer", initials:"AI", procedure:"Normal delivery", hospital:"Greenwood Women’s Hospital", city:"Chennai", date:"17 Apr 2026", amount:76500, patientShare:5000, status:"Approved", owner:"Settlement team", pending:"Payment processing", delay:"Payment batch scheduled", confidence:97, policy:"HealthSecure Family", member:"HF-197382", admission:"14 Apr 2026", discharge:"17 Apr 2026", docs:["Discharge summary","Itemized bill","Investigation reports","Pre-authorization","Pharmacy bill"], missing:[], anomalies:[], activity:[{text:"Claim approved and sent to settlement. Patient share: ₹5,000.",time:"Today, 8:32 AM"},{text:"Coverage and maternity sub-limit verified.",time:"Yesterday, 4:10 PM"}], clauses:[{title:"Maternity benefit",text:"Normal delivery is covered up to the maternity benefit limit after the applicable waiting period.",ref:"Section 7.3 · Maternity benefits",state:"Covered"},{title:"Maternity sub-limit",text:"Normal delivery: up to ₹80,000 per insured member, inclusive of eligible hospitalization.",ref:"Schedule B · Maternity limits",state:"Within limit"},{title:"Waiting period",text:"Maternity benefits become available after a 36-month continuous coverage period.",ref:"Section 7.3 · Waiting period",state:"Satisfied"}]},
+      { id:"CLM-2026-0415", name:"Vikram Shah", initials:"VS", procedure:"Knee replacement", hospital:"Lakeside Multispecialty", city:"Mumbai", date:"16 Apr 2026", amount:328000, status:"Processing", owner:"Insurer medical team", pending:"Confirm implant model & MRP", delay:"Implant cost validation", confidence:68, policy:"HealthSecure Plus", member:"HS-203881", admission:"12 Apr 2026", discharge:"16 Apr 2026", docs:["Discharge summary","Itemized bill","Investigation reports","Pre-authorization"], missing:["Implant invoice"], anomalies:[{title:"Implant charge needs validation",detail:"Implant charge is 18% above the reference range. Invoice and model details are needed for review.",type:"warn"}], activity:[{text:"Implant price validation routed to the medical reviewer.",time:"Yesterday, 3:15 PM"},{text:"Hospital uploaded discharge summary and consolidated bill.",time:"Yesterday, 2:48 PM"}], clauses:[{title:"Joint replacement",text:"Joint replacement is covered when clinically indicated and performed by a qualified specialist.",ref:"Section 4.1 · Inpatient care",state:"Covered"},{title:"Implant sub-limit",text:"Prosthesis and implant costs are payable up to the limit in the policy schedule.",ref:"Schedule A · Procedure limits",state:"Review required"},{title:"Waiting period",text:"Specified procedures are subject to a 24-month waiting period from policy commencement.",ref:"Section 3.4 · Specific waiting periods",state:"Satisfied"}]},
+      { id:"CLM-2026-0414", name:"Meera Kapoor", initials:"MK", procedure:"Gallbladder removal", hospital:"Sunrise General Hospital", city:"Delhi", date:"15 Apr 2026", amount:119300, status:"Approved", owner:"Settlement team", pending:"Payment processing", delay:"No delay", confidence:95, policy:"HealthSecure Plus", member:"HS-191564", admission:"12 Apr 2026", discharge:"15 Apr 2026", docs:["Discharge summary","Itemized bill","Investigation reports","Pre-authorization","Pharmacy bill"], missing:[], anomalies:[], activity:[{text:"Claim approved. Settlement instruction issued.",time:"Yesterday, 11:20 AM"}], clauses:[{title:"Hospitalization benefit",text:"Reasonable and customary inpatient expenses are covered for eligible hospitalization.",ref:"Section 4.1 · Inpatient care",state:"Covered"},{title:"Room entitlement",text:"Eligible room category: single private room. Proportionate deductions apply for room upgrades.",ref:"Section 6.1 · Room rent limits",state:"Within limit"},{title:"Waiting period",text:"Specified procedures are subject to a 24-month waiting period from policy commencement.",ref:"Section 3.4 · Specific waiting periods",state:"Satisfied"}]}
+    ];
+    seedClaims[0].activity[0].text = "Synthetic scenario note: prior review noted one supporting document was missing.";
+    seedClaims[1].activity[1].text = "Synthetic scenario note: a repeated laparoscopic consumables line item was flagged.";
+    const defaultFiles = [];
+    let claims = structuredClone(seedClaims);
+    let files = structuredClone(defaultFiles);
+    let selectedId = claims[0] ? claims[0].id : null;
+    let backendOnline = false;
+    let aiInfo = null;
+    let currentPage = "overview";
+    let searchQuery = "";
+    let statusFilter = "All statuses";
+    let analysisInProgress = false;
+    let toastTimer;
+    const content = document.getElementById("content");
+    const iconPaths = {
+      spark:"<path d='m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z'/><path d='m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z'/>",
+      moon:"<path d='M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z'/>",
+      sun:"<circle cx='12' cy='12' r='4'/><path d='M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42'/>",
+      upload:"<path d='M12 16V4m0 0L7 9m5-5 5 5'/><path d='M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4'/>",
+      file:"<path d='M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z'/><path d='M14 3v6h6M9 14h6M9 17h6'/>",
+      alert:"<path d='M10.3 4.3 2.8 17.2A2 2 0 0 0 4.5 20h15a2 2 0 0 0 1.7-2.8L13.7 4.3a2 2 0 0 0-3.4 0Z'/><path d='M12 9v4m0 3h.01'/>",
+      check:"<path d='m5 12 4 4L19 6'/>",
+      clock:"<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/>",
+      search:"<circle cx='10.8' cy='10.8' r='6.8'/><path d='m16 16 4 4'/>",
+      close:"<path d='m6 6 12 12M18 6 6 18'/>",
+      arrow:"<path d='M5 12h14m-6-6 6 6-6 6'/>"
+    };
+    function icon(name, size=16) { return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name] || iconPaths.file}</svg>`; }
+    function applyTheme(theme) {
+      const dark=theme==="dark";
+      document.documentElement.dataset.theme=dark?"dark":"light";
+      const button=document.getElementById("theme-toggle");
+      if(button) {
+        button.innerHTML=icon(dark?"sun":"moon");
+        button.setAttribute("aria-label",`Switch to ${dark?"light":"dark"} mode`);
+        button.setAttribute("title",`Switch to ${dark?"light":"dark"} mode`);
+        button.setAttribute("aria-pressed",String(dark));
+      }
+      document.querySelector('meta[name="theme-color"]').content=dark?"#111c21":"#f6f7f4";
+      localStorage.setItem("clarity-theme",dark?"dark":"light");
+    }
+    function toggleTheme() {
+      applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+    }
+    async function api(path, payload) {
+      const options = payload === undefined ? { method:"GET" } : { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(payload) };
+      const response = await fetch(path, options);
+      let data;
+      try { data = await response.json(); } catch { data = { error:"The local service returned an invalid response." }; }
+      if (!response.ok) throw new Error(data.error || `Local service error (${response.status}).`);
+      return data;
+    }
+    async function initializeBackend() {
+      try {
+        const health = await api("/api/health");
+        const initial = await api("/api/initialize", { claims:seedClaims, files:defaultFiles });
+        claims = initial.claims;
+        files = initial.files;
+        aiInfo = initial.ai || health.ai;
+        selectedId = claims[0]?.id || null;
+        backendOnline = true;
+        updateEngineStatus();
+        render();
+      } catch (error) {
+        backendOnline = false;
+        document.getElementById("engine-status").textContent = "Local server offline";
+        document.getElementById("engine-description").textContent = "Start the backend to analyze documents and persist claims.";
+        document.querySelector(".pulse")?.classList.add("error");
+        content.innerHTML = `<section class="panel" style="padding:24px;max-width:720px"><div class="eyebrow">Backend connection required</div><h1>Start the local claims service</h1><p class="subtitle">The reviewer workflow, document extraction and claim data now run through the local PowerShell backend. Start <code>run-demo.ps1</code> from this project folder, then open <strong>http://127.0.0.1:8765</strong>.</p><p class="subtitle">Connection detail: ${escapeHtml(error.message)}</p></section>`;
+      }
+    }
+    async function refreshData() {
+      const result = await Promise.all([api("/api/claims"), api("/api/files")]);
+      claims = result[0];
+      files = result[1];
+      if (!claims.some(c => c.id === selectedId)) selectedId = claims[0]?.id || null;
+      updateEngineStatus();
+      render();
+    }
+    function getAiRuntimeStatus() {
+      if (aiInfo?.provider === "openai") {
+        if (!aiInfo.configured) return { label:"OpenAI not configured", description:"Add an API key to enable optional OpenAI assistance. Local extraction and rules remain active.", state:"error" };
+        if (!aiInfo.documentSharingAllowed) return { label:"OpenAI sharing disabled", description:"OpenAI is configured, but document sharing is disabled. Uploaded text stays local.", state:"pending" };
+        const latest = claims
+          .filter(c => c.analysis?.aiExtraction?.provider === "openai" && c.analysis.aiExtraction.available)
+          .sort((a,b) => Date.parse(b.analysis.analyzedAt || "") - Date.parse(a.analysis.analyzedAt || ""))[0];
+        if (latest) {
+          const notice = (latest.analysis.notices || []).find(item => /OpenAI (extraction|reviewer assistance) failed/i.test(String(item)));
+          if (latest.aiAssessment?.status === "unavailable" || notice) {
+            const error = latest.aiAssessment?.error || notice || "";
+            const code = String(error).match(/HTTP\s+(\d+)/i)?.[1];
+            return {
+              label:`OpenAI request failed${code ? ` · HTTP ${code}` : ""}`,
+              description:`The last OpenAI request failed${code ? ` with HTTP ${code}` : ""}. Local extraction and deterministic checks remain active; AI suggestions are unavailable.`,
+              state:"error"
+            };
+          }
+          if (latest.analysis.aiExtraction.used || latest.aiAssessment?.status === "complete") {
+            return { label:`OpenAI responding · ${aiInfo.model}`, description:"OpenAI assistance responded on the latest analyzed packet. It supplies evidence suggestions only; final decisions remain human.", state:"online" };
+          }
+        }
+        return { label:`OpenAI configured · ${aiInfo.model}`, description:"Configuration and sharing consent are present, but a live model response has not yet been confirmed. Availability is checked when a packet is analyzed.", state:"pending" };
+      }
+      if (aiInfo?.provider === "ollama" && aiInfo.available) {
+        return { label:`Ollama running · ${aiInfo.model}`, description:"Ollama extracts candidate fields locally; explainable rules and human decisions remain separate.", state:"online" };
+      }
+      return { label:"Local rules active · AI offline", description:`${aiInfo?.mode || "No AI model is active."} Deterministic extraction and checks remain available.`, state:"pending" };
+    }
+    function updateEngineStatus() {
+      const status = getAiRuntimeStatus();
+      document.getElementById("engine-status").textContent = status.label;
+      document.getElementById("engine-description").textContent = status.description;
+      const pulse = document.querySelector(".pulse");
+      pulse?.classList.toggle("error", status.state === "error");
+      pulse?.classList.toggle("pending", status.state === "pending");
+    }
+    function money(value) { return "₹" + Number(value).toLocaleString("en-IN"); }
+    function statusClass(status) { return ({ "In review":"review", "Query raised":"query", "Approved":"approved", "Processing":"processing", "Rejected":"rejected" })[status] || "processing"; }
+    function badge(status) { return `<span class="status ${statusClass(status)}">${escapeHtml(status)}</span>`; }
+    function checkClass(value) { return /review|required|verify|missing|not verified|must be|may not/i.test(String(value))?"warn":""; }
+    function escapeHtml(value="") { return String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+    function getSelected() { return claims.find(c => c.id === selectedId) || claims[0]; }
+    function showToast(message) {
+      const old = document.querySelector(".toast"); if (old) old.remove();
+      clearTimeout(toastTimer);
+      const toast = document.createElement("div"); toast.className="toast"; toast.textContent=message;
+      document.body.appendChild(toast); toastTimer=setTimeout(()=>toast.remove(),3300);
+    }
+    function setPage(page) {
+      currentPage=page;
+      document.querySelector(".sidebar")?.classList.remove("mobile-open");
+      document.querySelectorAll(".nav-item").forEach(el=>el.classList.toggle("active",el.dataset.page===page));
+      document.getElementById("breadcrumb").textContent=({overview:"Overview",claims:"Claims queue",documents:"Documents",policy:"Policy & rules"})[page];
+      render();
+    }
+    function render() {
+      if (!backendOnline) return;
+      document.getElementById("queue-count").textContent=claims.filter(c=>c.status==="In review"||c.status==="Query raised"||c.status==="Processing").length;
+      if (currentPage==="overview") renderOverview();
+      if (currentPage==="claims") renderClaims();
+      if (currentPage==="documents") renderDocuments();
+      if (currentPage==="policy") renderPolicy();
+    }
+    function pageHeader(kicker,title,subtitle,actions="") {
+      return `<div class="page-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;
+    }
+    function renderOverview() {
+      const aiStatus=getAiRuntimeStatus();
+      const open=claims.filter(c=>!["Approved","Rejected"].includes(c.status)).length;
+      const waiting=claims.filter(c=>c.status==="Query raised"||c.status==="Processing").length;
+      const total=claims.filter(c=>!["Approved","Rejected"].includes(c.status)).reduce((sum,c)=>sum+c.amount,0);
+      const analyzedClaims=claims.filter(c=>c.analysis);
+      const averageConfidence=analyzedClaims.length?Math.round(analyzedClaims.reduce((sum,c)=>sum+(Number(c.confidence)||0),0)/analyzedClaims.length):null;
+      const attention=claims.filter(c=>c.anomalies.length||c.missing.length).slice(0,3);
+      const rows=claims.slice(0,5).map(c=>`<tr onclick="selectClaim('${c.id}')"><td><div class="claim-cell"><div class="claim-avatar">${escapeHtml(c.initials)}</div><div><div class="claim-name">${escapeHtml(c.name)}</div><div class="claim-id">${escapeHtml(c.id)}</div></div></div></td><td>${escapeHtml(c.procedure)}</td><td>${escapeHtml(c.hospital)}</td><td>${money(c.amount)}</td><td>${badge(c.status)}</td><td>${escapeHtml(c.date)}</td></tr>`).join("");
+      content.innerHTML=`
+        ${pageHeader("Synthetic demo workspace","Cashless claims, step by step","Start with the sample packet, inspect the evidence and flags, then record a human reviewer decision.",`<button class="btn soft" onclick="runGuidedDemo()">${icon("spark")} Run guided demo</button><button class="btn" onclick="setPage('claims')">${icon("file")} Claims queue</button><button class="btn primary" onclick="openNewClaim()">${icon("upload")} New claim</button>`)}
+        <section class="stats">
+          <div class="stat-card"><div class="stat-top"><span>Open claims</span><span class="stat-icon">${icon("file")}</span></div><div class="stat-value">${open}</div><div class="stat-note">Across all hospital partners</div></div>
+          <div class="stat-card"><div class="stat-top"><span>Need attention</span><span class="stat-icon" style="color:#a57528;background:#fff3df">${icon("alert")}</span></div><div class="stat-value">${attention.length}<span class="stat-trend" style="color:#a57528">action</span></div><div class="stat-note">Missing docs or billing flags</div></div>
+          <div class="stat-card"><div class="stat-top"><span>Ready for review</span><span class="stat-icon">${icon("spark")}</span></div><div class="stat-value">${claims.filter(c=>c.status==="In review").length}<span class="stat-trend">Human review</span></div><div class="stat-note">Automated checks support, not replace, reviewers</div></div>
+          <div class="stat-card"><div class="stat-top"><span>Claim value in queue</span><span class="stat-icon">${icon("clock")}</span></div><div class="stat-value" style="font-size:21px">${money(total)}</div><div class="stat-note">${waiting} claims waiting on an action</div></div>
+        </section>
+        <div class="dashboard-grid">
+          <section class="panel">
+            <div class="panel-head"><div><div class="panel-title">Recent claims</div><div class="panel-subtitle">A live view of the latest claim activity</div></div><button class="text-link" onclick="setPage('claims')">View all claims →</button></div>
+            <div style="overflow:auto"><table class="claims-table"><thead><tr><th>Patient</th><th>Procedure</th><th>Hospital</th><th>Claim amount</th><th>Status</th><th>Updated</th></tr></thead><tbody>${rows}</tbody></table></div>
+          </section>
+          <aside class="side-stack">
+            <section class="panel ai-card"><div class="ai-label">${icon("spark")} Claims analysis · ${escapeHtml(aiStatus.label)}</div><div class="ai-score"><div class="score-ring">${averageConfidence===null?"—":averageConfidence}</div><div class="score-desc"><strong>Average rule signal</strong><span>${analyzedClaims.length?`${analyzedClaims.length} analyzed · ${analyzedClaims.filter(c=>c.analysis.humanReviewRequired).length} need a reviewer`:"Run the guided demo to generate checks"}</span></div></div><p>This /100 heuristic reflects packet flags, not a probability or coverage decision. ${escapeHtml(aiStatus.description)} Deterministic rules and human review remain separate.</p><button class="btn small" onclick="setPage('policy')">How decisions work ${icon("arrow",12)}</button></section>
+            <section class="panel journey"><div class="panel-head"><div><div class="panel-title">Claim journey</div><div class="panel-subtitle">${escapeHtml(getSelected()?.name||"")} · ${escapeHtml(getSelected()?.id||"")}</div></div><button class="text-link" onclick="setPage('claims')">Open</button></div>${journeyHtml(getSelected())}</section>
+            <section class="panel attention"><div class="panel-head"><div><div class="panel-title">Needs attention</div><div class="panel-subtitle">Resolve blockers to move claims forward</div></div></div>${attention.length?attention.map(c=>`<div class="attention-item"><div class="attention-mark">${icon("alert",12)}</div><div><strong>${escapeHtml(c.name)} · ${escapeHtml(c.anomalies[0]?.title||c.missing[0])}</strong><span>${escapeHtml(c.pending)} · ${escapeHtml(c.id)}</span></div></div>`).join(""):`<div class="empty">Nothing needs attention right now.</div>`}</section>
+          </aside>
+        </div>`;
+    }
+    function journeyHtml(c) {
+      if(!c) return `<div class="empty">Select a claim to see its journey.</div>`;
+      const approved=c.status==="Approved"||c.status==="Rejected";
+      const steps=[
+        {title:"Claim received",meta:"Documents uploaded by hospital",owner:"Hospital · Complete",done:true},
+        {title:"Automated completeness & policy checks",meta:"Fields extracted · evidence matched",owner:"Local rules · Complete",done:true},
+        {title:c.status==="Query raised"?"Hospital response needed":"Medical review",meta:c.pending,owner:c.owner,done:approved,waiting:!approved},
+        {title:c.status==="Rejected"?"Claim closed":"Settlement & patient update",meta:approved?c.delay:"Follows reviewer decision",owner:approved?c.owner:"Insurer · Next",done:approved,waiting:false}
+      ];
+      return steps.map(s=>`<div class="journey-row"><div class="journey-dot ${s.waiting?"waiting":""}">${icon(s.done?"check":"clock",10)}</div><div><div class="journey-title">${s.title}</div><div class="journey-meta">${escapeHtml(s.meta)}</div><div class="journey-owner">${escapeHtml(s.owner)}</div></div></div>`).join("");
+    }
+    async function runGuidedDemo() { if(claims.some(c=>c.id==="CLM-2026-0418")) selectedId="CLM-2026-0418"; setPage("documents"); await loadSamplePacket(); }
+    function selectClaim(id) { selectedId=id; setPage("claims"); }
+    function renderClaims() {
+      const filtered=claims.filter(c=>(`${c.name} ${c.id} ${c.hospital} ${c.procedure}`).toLowerCase().includes(searchQuery.toLowerCase())&&(statusFilter==="All statuses"||c.status===statusFilter));
+      const selected=getSelected();
+      const filters=`<div class="toolbar"><label class="search">${icon("search")}<input aria-label="Search claims" placeholder="Search patient, ID, hospital..." value="${escapeHtml(searchQuery)}" oninput="updateSearch(this.value)"></label><select class="select" aria-label="Filter by status" onchange="updateStatus(this.value)">${["All statuses","In review","Query raised","Processing","Approved","Rejected"].map(s=>`<option ${statusFilter===s?"selected":""}>${s}</option>`).join("")}</select></div>`;
+      const items=filtered.map(c=>`<div class="claim-list-item ${c.id===selected?.id?"selected":""}" onclick="chooseClaim('${c.id}')"><div class="claim-avatar">${escapeHtml(c.initials)}</div><div class="list-main"><div style="display:flex;justify-content:space-between;gap:7px;align-items:center"><div class="claim-name">${escapeHtml(c.name)}</div>${badge(c.status)}</div><div class="list-meta">${escapeHtml(c.id)} · ${escapeHtml(c.procedure)}</div><div class="list-meta">${escapeHtml(c.hospital)} · ${money(c.amount)}</div></div></div>`).join("");
+      content.innerHTML=`${pageHeader("Work queue","Claims queue","Review coverage, missing documents, billing signals and the next action.",`<button class="btn primary" onclick="openNewClaim()">${icon("upload")} New claim</button>`)}
+        <div class="claims-layout"><section class="panel claim-list-panel"><div class="panel-head"><div><div class="panel-title">All claims <span style="color:#9aa7a9;font-weight:500">(${filtered.length})</span></div><div class="panel-subtitle">Select a claim to inspect and take action</div></div></div><div style="padding:11px 12px 2px">${filters}</div><div class="claim-list">${items||`<div class="empty">No claims match your filters.</div>`}</div></section>${selected?detailHtml(selected):`<section class="panel empty">Create a claim or clear filters to see claim details.</section>`}</div>`;
+    }
+    function chooseClaim(id) { selectedId=id; renderClaims(); }
+    function toggleMobileMenu(){document.querySelector(".sidebar")?.classList.toggle("mobile-open");}
+    function updateSearch(value) { searchQuery=value; const input=document.querySelector(".search input"); const pos=input?.selectionStart; renderClaims(); const next=document.querySelector(".search input"); if(next){next.focus();next.setSelectionRange(pos,pos);} }
+    function updateStatus(value) { statusFilter=value; renderClaims(); }
+    function detailHtml(c) {
+      const evidenceTitle=c.analysis?"Policy evidence & checks":"Illustrative policy cues · packet not analyzed";
+      const ruleSignal=c.analysis?`Rule signal ${c.confidence}/100 · heuristic, not probability`:"No rule signal · packet not analyzed";
+      const docs=c.docs.map(d=>`<div class="doc-item"><div class="doc-icon">${icon("file",13)}</div><div><strong>${escapeHtml(d)}</strong><span>Received · extracted</span></div></div>`).join("");
+      const missing=c.missing.map(d=>`<div class="doc-item missing"><div class="doc-icon">${icon("alert",13)}</div><div><strong>${escapeHtml(d)}</strong><span>Required before settlement</span></div></div>`).join("");
+      const clauses=c.clauses.map(r=>`<div class="coverage-row"><div><strong>${escapeHtml(r.title)}</strong><p>${escapeHtml(r.text)} <span class="clause" title="Policy reference: ${escapeHtml(r.ref)}">[${escapeHtml(r.ref)}]</span>${r.dateEvidence?`<span class="date-evidence">${escapeHtml(r.dateEvidence)}</span>`:""}</p></div><span class="check ${checkClass(r.state)}">${escapeHtml(r.state)}</span></div>`).join("");
+      const guidelineBody=c.guideline?`<div class="coverage-row"><div><strong>${escapeHtml(c.guideline.procedure)}</strong><p>Actual stay: ${c.guideline.actualDays==null?"not calculated":`${c.guideline.actualDays} days`} · Demo reference: ${escapeHtml(c.guideline.expectedDays)} days${c.guideline.dateEvidence?`<span class="date-evidence">${escapeHtml(c.guideline.dateEvidence)}</span>`:""}</p></div><span class="check ${c.guideline.status==="Within reference range"?"":"warn"}">${escapeHtml(c.guideline.status)}</span></div>`:"";
+      const clinicalEvidence=c.medicalNecessity?.evidence||[];
+      const medicalNecessity=c.medicalNecessity?`<section><div class="detail-section-title">Medical-necessity review <small>Human clinical decision required</small></div><div class="coverage-row"><div><strong>${escapeHtml(c.medicalNecessity.status)}</strong><p>${clinicalEvidence.length?`Extracted evidence: ${escapeHtml(clinicalEvidence.join("; "))}. `:""}${escapeHtml(c.medicalNecessity.source)}</p></div><span class="check warn">Reviewer required</span></div></section>`:`<section><div class="detail-section-title">Medical-necessity review <small>Human clinical decision required</small></div><div class="coverage-row"><div><strong>No clinical guideline assessment recorded</strong><p>Run packet analysis for extracted clinical evidence. The demo does not determine medical necessity.</p></div><span class="check warn">Reviewer required</span></div></section>`;
+      const anomalies=c.anomalies.length?c.anomalies.map(a=>`<div class="audit-row ${a.type==="red"?"red":""}">${icon("alert",14)}<div><strong>${escapeHtml(a.title)}</strong><p>${escapeHtml(a.detail)}</p></div></div>`).join(""):`<div class="coverage-row"><div><strong>No billing anomalies detected</strong><p>Duplicate lines and unusual charges were screened against this packet.</p></div><span class="check">Clear</span></div>`;
+      const activity=c.activity.map(a=>`<div class="activity-line"><i class="activity-dot"></i><div class="activity-text">${escapeHtml(a.text)}<span>${escapeHtml(a.time)}</span></div></div>`).join("");
+      return `<section class="panel claim-detail">
+        <div class="detail-top"><div class="detail-topline"><div class="detail-title"><div class="claim-avatar">${escapeHtml(c.initials)}</div><div><h2>${escapeHtml(c.name)}</h2><p>${escapeHtml(c.id)} · ${escapeHtml(c.procedure)}</p></div></div><div style="display:flex;gap:7px;align-items:center">${badge(c.status)}<button class="icon-button" aria-label="More claim actions" onclick="showToast('Claim actions are available in the reviewer panel below.')">${icon("file",14)}</button></div></div></div>
+        <div class="detail-summary"><div class="detail-kv"><span>Claimed amount</span><strong>${money(c.amount)}</strong></div><div class="detail-kv"><span>Hospital</span><strong>${escapeHtml(c.hospital)}</strong></div><div class="detail-kv"><span>Stay dates</span><strong>${escapeHtml(c.extracted?.admissionDate||c.admission||"Not detected")} → ${escapeHtml(c.extracted?.dischargeDate||c.discharge||"Not detected")}</strong></div><div class="detail-kv"><span>Current owner</span><strong>${escapeHtml(c.owner)}</strong></div></div>
+        <div class="detail-next"><div><span>Pending action · ${escapeHtml(c.owner)}</span><strong>${escapeHtml(c.pending)}</strong></div><div><span>Reason for delay</span><strong>${escapeHtml(c.delay)}</strong></div></div>
+        ${analysisSummaryHtml(c)}
+        <div class="detail-body">
+          ${aiReviewerBriefHtml(c)}
+          <section><div class="detail-section-title">${evidenceTitle} <small>${ruleSignal}</small></div>${clauses}</section>
+          ${medicalNecessity}
+          ${c.guideline?`<section><div class="detail-section-title">Length-of-stay screen <small>Illustrative table only · not a clinical guideline</small></div>${guidelineBody}</section>`:""}
+          <section><div class="detail-section-title">Documents <small>${c.docs.length} received · ${c.missing.length} missing</small></div><div class="doc-grid">${docs}${missing}</div>${attachedFilesHtml(c.id)}${c.missing.length?`<button class="btn small" style="margin-top:8px" onclick="setPage('documents')">${icon("upload")} Upload missing documents</button>`:""}</section>
+          <section class="patient-card"><div class="detail-section-title">Patient update preview <small>Plain-language status</small></div><div class="patient-copy">${patientUpdate(c)}</div></section>
+          <section><div class="detail-section-title">Billing audit <small>Local rule checks</small></div>${anomalies}</section>
+          <section class="review-box"><div class="review-head"><strong>Human reviewer decision</strong><span class="confidence">${c.analysis?`Rule signal ${c.confidence}/100`:"Awaiting analysis"}</span></div><p><strong>Why this needs review:</strong> ${c.status==="Approved"?"A reviewer recorded approval after checking the evidence.":c.anomalies.length?`${c.anomalies[0].title}. ${c.pending} before a final decision.`:c.missing.length?`${c.missing.length} supporting document${c.missing.length===1?" is":"s are"} missing.`:"Policy and clinical evidence still need human verification."} ${c.analysis?"The rule signal is a demo heuristic, not a medical or coverage probability. ":""}Automated checks never make the final decision.</p><textarea class="reviewer-note" id="reviewer-note" aria-label="Reviewer note" placeholder="Add a note for the audit trail (optional)..."></textarea><div class="review-actions"><button class="btn soft" onclick="reviewAction('approve')">${icon("check")} Approve</button><button class="btn" onclick="reviewAction('query')">${icon("clock")} Query hospital</button><button class="btn danger" onclick="reviewAction('reject')">Reject</button></div></section>
+          <section class="activity"><div class="detail-section-title">Full activity trail <small>${c.activity.length} events</small></div>${activity||`<div class="empty">No activity recorded yet.</div>`}</section>
+        </div></section>`;
+    }
+    function attachedFilesHtml(claimId) {
+      const attached=files.filter(f=>String(f.claim||"")===String(claimId));
+      if(!attached.length) return "";
+      return `<div class="attached-files">${attached.map(f=>`<div class="file-row"><div class="doc-icon">${icon("file",13)}</div><div><strong>${escapeHtml(f.name)}</strong><span class="file-detail">${escapeHtml(f.uploadedAt?new Date(f.uploadedAt).toLocaleString():(f.time||"Previously uploaded"))} · ${escapeHtml(f.size||"")}</span></div>${f.id?`<button class="btn small" onclick="openFilePreview('${escapeHtml(f.id)}')">View file</button>`:`<span class="file-status warn">Original unavailable</span>`}</div>`).join("")}</div>`;
+    }
+    function analysisSummaryHtml(c) {
+      if(!c.analysis) return `<div class="analysis-banner needs-review"><div><strong>Sample case record — packet analysis not recorded</strong>Run the sample packet or upload documents to create an evidence-based analysis for this claim.</div><button class="btn small" onclick="setPage('documents')">Analyze packet</button></div>`;
+      const status=c.analysis.humanReviewRequired?"Human review required":"No automated flags; reviewer still decides";
+      const notices=Array.isArray(c.analysis.notices)?c.analysis.notices:[];
+      const ai=c.analysis.aiExtraction;
+      const provider=ai?.provider==="openai"?"OpenAI":"Ollama";
+      const extractionFailed=ai?.provider==="openai"&&notices.some(notice=>/OpenAI extraction failed/i.test(String(notice)));
+      const aiSummary=ai?(ai.used?`<br>AI: ${provider} ${escapeHtml(ai.model)} ran and filled ${ai.fieldsFilled} missing field(s).`:extractionFailed?`<br>OpenAI extraction failed; locally parsed fields remain available.`:`<br>AI extraction: not used (${escapeHtml(ai.mode)}).`)+(ai.reviewUsed?`<br>OpenAI prepared a reviewer-only evidence brief; no final decision was made.`:""):"";
+      return `<div class="analysis-banner ${c.analysis.humanReviewRequired?"needs-review":""}"><div><strong>Analysis outcome: ${escapeHtml(status)}</strong>${c.missing.length} required document(s) missing · ${c.anomalies.length} billing/document flag(s) · ${c.clauses.length} policy evidence row(s)${aiSummary}${notices.length?`<br>Review notice: ${escapeHtml(notices.join(" "))}`:""}</div><small>Rule signal ${c.confidence}/100<br>heuristic, not probability</small></div>`;
+    }
+    function aiReviewerBriefHtml(c) {
+      const assessment=c.aiAssessment;
+      if(!assessment) return "";
+      if(assessment.status!=="complete") return `<section class="ai-reviewer-brief unavailable"><h3>OpenAI reviewer assistance unavailable</h3><p>${escapeHtml(assessment.error||"No reviewer suggestions were generated.")} Deterministic checks remain visible; a human reviewer must assess the packet.</p></section>`;
+      const labels={request_documents:"Request supporting documents",investigate_flag:"Investigate a flagged item",clinical_reviewer:"Route to clinical reviewer",policy_reviewer:"Verify policy evidence",no_additional_flags:"No additional evidence flags suggested"};
+      const findings=(assessment.findings||[]).map(item=>`<div class="ai-review-finding"><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.rationale)}</p>${item.citations?.length?`<p class="citations">Evidence: ${item.citations.map(escapeHtml).join(" · ")}</p>`:""}</div>`).join("");
+      return `<section class="ai-reviewer-brief"><h3>OpenAI reviewer assistance · not a claim decision</h3><p>${escapeHtml(assessment.summary)}</p><span class="ai-recommendation">Suggested next step: ${escapeHtml(labels[assessment.recommendation]||"Human review")}</span>${findings}<p>${escapeHtml(assessment.boundary||"A human reviewer makes all final decisions.")} · ${escapeHtml(assessment.model||"")}</p></section>`;
+    }
+    function patientUpdate(c) {
+        if(c.status==="Approved") return `Your ${escapeHtml(c.procedure)} claim has been approved. Settlement is being processed.${c.patientShare!=null?`<br><span class="patient-share">Estimated patient share: ${money(c.patientShare)}</span>`:"<br><span class=\"patient-share\">Ask the hospital about any non-payable charges.</span>"}`;
+        if(c.status==="Rejected") return `A reviewer has recorded a decision on your ${escapeHtml(c.procedure)} claim. Please check the decision details with your insurer before taking further action.`;
+        if(c.status==="Query raised") return `Your claim is paused while we wait for the hospital to respond: ${escapeHtml(c.pending)}. It has not been closed.`;
+        const covered=c.clauses.filter(r=>r.state==="Covered"||r.state==="Within limit").map(r=>r.title);
+        const coveredText=covered.length?`Our initial check matched ${escapeHtml(covered.join(", ").toLowerCase())} under your policy. `:"Your coverage is still being checked. ";
+        const missingText=c.missing.length?`We still need ${escapeHtml(c.missing.join(", ").toLowerCase())}. Please ask your hospital to send these documents. `:"Your documents have been received. ";
+        return `We received your cashless claim for ${escapeHtml(c.procedure)}. ${coveredText}${missingText}Your final coverage and any amount you may owe will be confirmed after review.`;
+    }
+    function renderDocuments() {
+      const selected=getSelected();
+      const selectedFiles=selected?files.filter(f=>String(f.claim||"")===String(selected.id)):[];
+      const fileRows=selectedFiles.map(f=>{
+        const status=f.parseStatus||(f.contentType?"Extraction status unavailable · review required":"Example only · not uploaded");
+        const statusClassName=status.toLowerCase().includes("manual")||status.toLowerCase().includes("required")||status.toLowerCase().includes("unavailable")?"file-status warn":"file-status";
+        const aiLabel=f.aiModel?`AI ${escapeHtml(f.aiProvider==="openai"?"OpenAI":f.aiProvider==="ollama"?"Ollama":"")} ${escapeHtml(f.aiModel)} · ${f.aiFields?.length?`filled: ${f.aiFields.map(escapeHtml).join(", ")}`:"no new fields"}`:"No AI extraction";
+        return `<div class="file-row"><div class="doc-icon">${icon("file",14)}</div><div><strong>${escapeHtml(f.name)}</strong><span>${escapeHtml(f.type)} · ${escapeHtml(f.size)} · ${escapeHtml(f.uploadedAt?new Date(f.uploadedAt).toLocaleString():(f.time||""))} · ${escapeHtml(aiLabel)}</span></div><div class="file-actions"><span class="${statusClassName}">${escapeHtml(status)}</span>${f.id?`<button class="btn small" onclick="openFilePreview('${escapeHtml(f.id)}')">Preview</button>`:`<span class="file-status warn">Original unavailable</span>`}</div></div>`;
+      }).join("");
+      const extracted=selected?.extracted||{};
+      const fieldValue=(value)=>value===null||value===undefined||value===""?"Not detected":String(value);
+      const sourceMap={};
+      for(const doc of selected?.documentExtracts||[]) Object.assign(sourceMap,doc.fieldSources||{});
+      const sourceTag=(field)=>sourceMap[field]||"Claim record";
+      const extracts=selected?[["Patient",fieldValue(extracted.patientName),"patientName"],["Claim ID",selected.id,""],["Procedure",fieldValue(extracted.procedure),"procedure"],["Hospital",fieldValue(extracted.hospital),"hospital"],["Admission date",fieldValue(extracted.admissionDate),"admissionDate"],["Discharge date",fieldValue(extracted.dischargeDate),"dischargeDate"],["Policy start date",fieldValue(extracted.policyStartDate),"policyStartDate"],["Bill total",extracted.claimedAmount==null?"Not detected":money(extracted.claimedAmount),"claimedAmount"],["Policy",fieldValue(extracted.policyName||selected.policy),"policyName"],["Parsed bill lines",String(extracted.lineItems?.length||0),""],["Documents missing",selected.missing.length?selected.missing.join(", "):"None detected",""]].map(([a,b,key])=>`<div class="extract-row"><span>${escapeHtml(a)}</span><strong>${escapeHtml(b)}${key?`<small style="display:block;margin-top:3px;color:#899892;font-size:8px;font-weight:500">${escapeHtml(sourceTag(key))}</small>`:""}</strong></div>`).join(""):"<div class='empty'>Create a claim to begin.</div>";
+      const claimPicker=`<select class="select" aria-label="Claim to analyze" onchange="selectAnalysisClaim(this.value)">${claims.map(c=>`<option value="${escapeHtml(c.id)}" ${c.id===selected?.id?"selected":""}>${escapeHtml(c.name)} · ${escapeHtml(c.id)}</option>`).join("")}</select>`;
+      const analysisState=selected?.analysis?(selected.analysis.humanReviewRequired?"Human review required":"Checks complete · reviewer decides"):"Not analyzed yet";
+      const aiStatus=getAiRuntimeStatus();
+      content.innerHTML=`${pageHeader("Step 1 · Document intake","Analyze a claim packet","Choose a claim, upload its documents or run the synthetic sample. After analysis, the app opens the review screen.",`<button class="btn soft" ${analysisInProgress?"disabled":""} onclick="loadSamplePacket()">${icon("spark")} ${analysisInProgress?"Analyzing packet…":"Analyze sample packet"}</button><button class="btn" onclick="setPage('claims')">${icon("file")} Claims queue</button>`)}
+        <div class="docs-layout"><section class="panel"><div class="panel-head"><div><div class="panel-title">Upload documents for</div><div class="panel-subtitle">PDF, DOCX, XLSX, TXT, CSV or image · 20 MB per file</div></div>${claimPicker}</div>
+          <div class="upload-zone" id="upload-zone" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFiles(event)"><div><div class="upload-icon">${icon("upload",21)}</div><strong>${analysisInProgress?"Extracting fields and running checks…":"Drop the selected claim’s packet here"}</strong><p>Originals are saved only in this local demo so reviewers can reopen them.</p><button class="btn primary small" ${analysisInProgress?"disabled":""} onclick="document.getElementById('file-input').click()">${icon("upload")} Browse files</button></div></div>
+          <div class="file-list-heading"><div class="panel-title">Saved original uploads · ${selectedFiles.length}</div><div class="panel-subtitle">Select Preview to reopen a file, or download the original.</div></div><div class="file-list">${fileRows||`<div class="empty">No uploaded files for this claim yet. Run the sample packet or browse files.</div>`}</div></section>
+          <aside class="panel"><div class="panel-head"><div><div class="panel-title">Extracted claim fields</div><div class="panel-subtitle">${escapeHtml(selected?.id||"Select a claim")} · ${escapeHtml(analysisState)}</div></div><span class="status ${selected?.analysis?.humanReviewRequired?"review":"processing"}">${selected?.analysis?"Analysis saved":"Awaiting upload"}</span></div><div class="extract-list">${extracts}</div><div class="ai-transparency"><strong>AI transparency:</strong> ${aiInfo?.provider==="openai"&&aiInfo.available?`${escapeHtml(aiStatus.description)} When enabled, upload text is sent to OpenAI for candidate extraction and reviewer assistance; final decisions remain human.`:aiInfo?.provider==="ollama"&&aiInfo.available?`Ollama ${escapeHtml(aiInfo.model)} runs locally. AI-filled fields are identified per file; deterministic checks remain separate.`:aiInfo?.provider==="openai"?`${escapeHtml(aiStatus.description)}`:`${escapeHtml(aiStatus.description)} Local parsing and rules still work.`} Dates are normalized only when unambiguous. Original uploads remain local and can be reopened below.</div></aside></div>`;
+    }
+    async function openFilePreview(id) {
+      const file=files.find(f=>String(f.id)===String(id));
+      if(!file?.id){showToast("The original upload is not available in local storage.");return;}
+      const url=`/api/files/${encodeURIComponent(file.id)}/content`;
+      const extension=file.name.split(".").pop().toLowerCase();
+      const contentType=String(file.contentType||"");
+      let viewer="";
+      if(contentType==="application/pdf") viewer=`<iframe class="document-preview" title="${escapeHtml(file.name)}" src="${url}"></iframe>`;
+      else if(contentType.startsWith("image/")) viewer=`<img class="document-preview-image" alt="${escapeHtml(file.name)}" src="${url}">`;
+      else if(["txt","md","csv","json"].includes(extension)) viewer=`<pre class="document-preview-text" id="document-preview-text">Loading original file…</pre>`;
+      else {
+        const extracted=claims.find(c=>String(c.id)===String(file.claim))?.documentExtracts?.find(d=>d.name===file.name)?.textPreview||"No readable preview text was extracted from this document.";
+        viewer=`<p>The original file is saved locally. Preview the extracted text below or download the source.</p><pre class="document-preview-text">${escapeHtml(extracted)}</pre>`;
+      }
+      const uploaded=file.uploadedAt?new Date(file.uploadedAt).toLocaleString():(file.time||"Unknown date");
+      openModal(file.name,`<p>${escapeHtml(file.type)} · ${escapeHtml(file.size||"")} · Uploaded ${escapeHtml(uploaded)} · ${escapeHtml(file.parseStatus||"Extraction status unavailable")}</p>${viewer}`,`<a class="btn" href="${url}" download="${escapeHtml(file.name)}">Download original</a><button class="btn primary" onclick="closeModal()">Done</button>`);
+      document.querySelector(".modal")?.classList.add("document-modal");
+      if(["txt","md","csv","json"].includes(extension)) {
+        try {
+          const response=await fetch(url);
+          if(!response.ok) throw new Error(`Could not load original (${response.status}).`);
+          const text=await response.text();
+          const target=document.getElementById("document-preview-text");
+          if(target) target.textContent=text;
+        } catch(error) {
+          const target=document.getElementById("document-preview-text");
+          if(target) target.textContent=`Preview unavailable: ${error.message}`;
+        }
+      }
+    }
+    function selectAnalysisClaim(id) { selectedId=id; renderDocuments(); }
+    function renderPolicy() {
+      const aiStatus=getAiRuntimeStatus();
+      const rules=[
+        ["Procedure benefit","Find a relevant benefit clause in the uploaded policy wording. A text match is only a potential match, not a coverage decision.","Exact uploaded clause reference"],
+        ["Waiting period","Compare extracted policy start and admission dates with a stated waiting-period term. Missing or ambiguous dates go to a reviewer.","Uploaded waiting-period clause"],
+        ["Network status","Match the hospital against an uploaded network schedule when available. Otherwise, explicitly request verification.","Uploaded network schedule or manual check"],
+        ["Room & benefit limits","Show the cited room/sub-limit wording and compare only when the bill provides the corresponding room or charge details.","Uploaded room/sub-limit clause"],
+        ["Completeness & billing","Check required document categories, mismatches, repeated lines within each bill, and bill line totals.","Packet evidence · reviewer validation"],
+        ["Clinical review","Show a small illustrative length-of-stay screen. It is not a validated guideline and cannot establish medical necessity.","Demo table only · not clinical guidance"]
+      ];
+      content.innerHTML=`${pageHeader("Explainable decisions","Policy & rules","Evidence is cited when available; absent policy terms, dates, network data, or bill details are routed to a human reviewer.",`<button class="btn" onclick="openResetDemo()">${icon("clock")} Reset demo data</button><button class="btn" onclick="openPolicySource()">${icon("file")} View selected policy text</button>`)}
+        <div class="policy-grid">${rules.map(([title,text,ref],i)=>`<article class="panel policy-card"><div class="policy-kicker">Rule 0${i+1}</div><h3>${title}</h3><p>${text}</p><span class="policy-ref">${ref}</span></article>`).join("")}</div>
+        <div class="policy-note"><strong>AI status:</strong> ${escapeHtml(aiStatus.description)} Deterministic rules and cited evidence are shown separately. Rule signal is a heuristic, not a probability. The sample policy and stay ranges are synthetic. No AI or rule result is a binding coverage or medical-necessity decision.</div>`;
+    }
+    function openPolicySource() {
+      const policyText=getSelected()?.policyText;
+      const body=policyText?`<p>Uploaded source text for ${escapeHtml(getSelected().name)}’s selected claim:</p><pre style="max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:8px;background:#f7faf8;font-size:10px;line-height:1.55">${escapeHtml(policyText)}</pre>`:"<p>No policy wording has been uploaded for the selected claim. Coverage must remain unverified until the policy document is added.</p>";
+      openModal("Selected policy wording",body,`<button class="btn primary" onclick="closeModal()">Done</button>`);
+    }
+    function openModal(title,body,actions) {
+      const overlay=document.getElementById("overlay");
+      overlay.innerHTML=`<div class="modal-backdrop" role="presentation" onclick="if(event.target===this)closeModal()"><section class="modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><div class="modal-head"><strong>${escapeHtml(title)}</strong><button class="icon-button" aria-label="Close dialog" onclick="closeModal()">${icon("close",14)}</button></div><div class="modal-body">${body}</div><div class="modal-foot">${actions}</div></section></div>`;
+    }
+    function closeModal() { document.getElementById("overlay").innerHTML=""; }
+    function openNewClaim() {
+      openModal("Start a new claim",`<p>Set up a synthetic demo claim. Add the packet documents next to run the completeness workflow.</p><label class="form-label" for="new-patient">Patient name</label><input id="new-patient" class="form-control" placeholder="e.g. Kavya Rao"><label class="form-label" for="new-procedure">Procedure / admission reason</label><input id="new-procedure" class="form-control" placeholder="e.g. Hernia repair"><label class="form-label" for="new-hospital">Hospital</label><input id="new-hospital" class="form-control" placeholder="e.g. CityCare Hospital"><label class="form-label" for="new-amount">Claimed amount (₹)</label><input id="new-amount" class="form-control" type="number" min="1" placeholder="85000">`,`<button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="createClaim()">Create demo claim</button>`);
+    }
+    async function createClaim() {
+      const name=document.getElementById("new-patient").value.trim();
+      const procedure=document.getElementById("new-procedure").value.trim();
+      const hospital=document.getElementById("new-hospital").value.trim();
+      const amount=Number(document.getElementById("new-amount").value);
+      if(!name||!procedure||!hospital||!Number.isFinite(amount)||amount<=0){showToast("Please enter a patient, procedure, hospital and a valid amount.");return;}
+      try {
+        const c=await api("/api/claims",{name,procedure,hospital,amount});
+        selectedId=c.id;
+        closeModal(); await refreshData(); setPage("claims");
+        showToast("Claim created and saved by the local backend. Upload its packet to analyze it.");
+      } catch(error) { showToast(`Could not create claim: ${error.message}`); }
+    }
+    async function reviewAction(action) {
+      const c=getSelected(); if(!c)return;
+      const note=document.getElementById("reviewer-note")?.value.trim();
+      try {
+        await api(`/api/claims/${encodeURIComponent(c.id)}/review`,{action,note});
+        await refreshData();
+        showToast(`Claim ${action==="query"?"query sent":action==="approve"?"approved":"rejected"} — status and audit trail saved.`);
+      } catch(error) { showToast(`Reviewer action failed: ${error.message}`); }
+    }
+    function openHelp(){openModal("About this demo",`<p><strong>Clarity Claims Copilot</strong> runs its API and data store locally on your machine. Original uploads are kept under the local, Git-ignored data folder so reviewers can reopen them.</p><p><strong>AI note:</strong> OpenAI can extract candidate fields and prepare a reviewer-only evidence brief when configured. Uploaded text leaves this device only after you set an API key and explicitly enable document sharing. Local rules remain separate; AI never approves, denies, determines coverage, or decides medical necessity.</p><p><strong>Document support:</strong> text-based PDFs and common office/text files are parsed locally. Scanned PDFs can be OCR’d when Poppler and Tesseract are installed; unreadable files remain available for manual review.</p><p><strong>Boundaries:</strong> policy wording and length-of-stay examples are synthetic. A policy text match is not a coverage promise, and the stay table is not medical guidance. Use synthetic data only unless your organization has approved external processing.</p>`,`<button class="btn primary" onclick="closeModal()">Got it</button>`);}
+    function openResetDemo(){openModal("Reset sample data",`<p>This restores the original synthetic claims and document list in the local backend.</p>`,`<button class="btn" onclick="closeModal()">Cancel</button><button class="btn danger" onclick="resetDemo()">Reset data</button>`);}
+    async function resetDemo(){
+      try {
+        const data=await api("/api/reset",{claims:seedClaims,files:defaultFiles});
+        claims=data.claims;files=data.files;selectedId=claims[0]?.id||null;
+        closeModal();render();showToast("Sample claims and server-side demo data restored.");
+      } catch(error) { showToast(`Could not reset demo data: ${error.message}`); }
+    }
+    function dragOver(event){event.preventDefault();document.getElementById("upload-zone")?.classList.add("dragover");}
+    function dragLeave(event){event.preventDefault();document.getElementById("upload-zone")?.classList.remove("dragover");}
+    function dropFiles(event){event.preventDefault();document.getElementById("upload-zone")?.classList.remove("dragover");if(analysisInProgress)return;handleFiles(event.dataTransfer.files).catch(error=>showToast(error.message));}
+    function bytesToBase64(bytes) {
+      let binary="";
+      const chunkSize=0x8000;
+      for(let offset=0;offset<bytes.length;offset+=chunkSize) binary+=String.fromCharCode(...bytes.subarray(offset,offset+chunkSize));
+      return btoa(binary);
+    }
+    async function filePayload(file) {
+      return {name:file.name,type:file.type||"application/octet-stream",contentBase64:bytesToBase64(new Uint8Array(await file.arrayBuffer()))};
+    }
+    async function submitUploads(payloads) {
+      const selected=getSelected();
+      if(!selected){showToast("Create or select a claim before uploading documents.");return;}
+      if(analysisInProgress)return;
+      analysisInProgress=true;
+      if(currentPage==="documents")renderDocuments();
+      try {
+        const result=await api("/api/analyze",{claimId:selected.id,files:payloads});
+        await refreshData();
+        setPage("claims");
+        const notice=result.notices?.length?` ${result.notices.length} processing notice(s); see the analysis summary.`:"";
+        showToast(`Analyzed ${payloads.length} file(s). ${result.claim.anomalies.length} flag(s), ${result.claim.missing.length} required document(s) missing.${notice}`);
+      } finally {
+        analysisInProgress=false;
+        if(currentPage==="documents")renderDocuments();
+      }
+    }
+    async function handleFiles(list) {
+      const accepted=Array.from(list);
+      if(!accepted.length)return;
+      const unsupported=accepted.filter(file=>!/\.(pdf|txt|md|csv|json|docx|xlsx|png|jpe?g|webp|tiff?)$/i.test(file.name));
+      if(unsupported.length) throw new Error(`Unsupported file: ${unsupported[0].name}`);
+      const tooLarge=accepted.find(file=>file.size>20*1024*1024);
+      if(tooLarge) throw new Error(`${tooLarge.name} is over the 20 MB per-file limit.`);
+      if(accepted.reduce((total,file)=>total+file.size,0)>22*1024*1024) throw new Error("Keep each upload batch under 22 MB total.");
+      const payloads=await Promise.all(accepted.map(filePayload));
+      await submitUploads(payloads);
+    }
+    async function loadSamplePacket() {
+      try {
+        if(claims.some(c=>c.id==="CLM-2026-0418")) { selectedId="CLM-2026-0418"; renderDocuments(); }
+        const names=["Priya_Nair_Discharge_Summary.txt","Priya_Nair_Final_Itemized_Bill.csv","Priya_Nair_Investigation_Report.txt","HealthSecure_Plus_Policy_Wording.txt"];
+        const payloads=await Promise.all(names.map(async name=>{
+          const response=await fetch(`/samples/${name}`);
+          if(!response.ok) throw new Error(`Could not load sample document ${name}.`);
+          const bytes=new Uint8Array(await response.arrayBuffer());
+          return {name,type:name.endsWith(".csv")?"text/csv":"text/plain",contentBase64:bytesToBase64(bytes)};
+        }));
+        await submitUploads(payloads);
+      } catch(error) { showToast(`Sample packet failed: ${error.message}`); }
+    }
+    document.getElementById("file-input").addEventListener("change",event=>{handleFiles(event.target.files).catch(error=>showToast(error.message));event.target.value="";});
+    document.querySelectorAll(".nav-item").forEach(el=>el.addEventListener("click",()=>setPage(el.dataset.page)));
+    document.getElementById("today-label").textContent=new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+    applyTheme(localStorage.getItem("clarity-theme")==="dark"?"dark":"light");
+    initializeBackend();
+  </script>
+</body>
+</html>
