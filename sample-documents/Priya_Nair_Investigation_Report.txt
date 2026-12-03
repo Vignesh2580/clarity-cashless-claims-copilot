@@ -1,0 +1,6 @@
+INVESTIGATION REPORT
+Patient name: Priya Nair
+Hospital: CityCare Hospital
+Procedure: Cataract surgery
+Investigation: Ophthalmic examination completed on 15 Apr 2026.
+Clinical impression: Age-related cataract, left eye.

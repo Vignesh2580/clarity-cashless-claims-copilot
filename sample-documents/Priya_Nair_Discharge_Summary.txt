@@ -1,0 +1,11 @@
+DISCHARGE SUMMARY
+Patient name: Priya Nair
+Hospital: CityCare Hospital
+Diagnosis: Age-related cataract, left eye
+Procedure: Cataract surgery
+Admission date: 16 Apr 2026
+Discharge date: 18 Apr 2026
+Policy: HealthSecure Plus
+Member ID: HS-208419
+Policy start date: 01 Jan 2024
+Clinical note: Phacoemulsification with intraocular lens implantation. Stable for discharge.

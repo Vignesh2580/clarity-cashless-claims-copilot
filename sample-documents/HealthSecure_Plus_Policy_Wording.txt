@@ -1,0 +1,9 @@
+POLICY: HealthSecure Plus
+Policy start date: 01 Jan 2024
+Section 4.1 Inpatient care: Reasonable and customary inpatient expenses are covered for eligible hospitalization.
+Section 4.2 Day-care treatments: Cataract surgery is covered as a day-care procedure when medically indicated and performed at a network hospital.
+Section 3.4 Specific waiting periods: Cataract procedures are subject to a 24-month waiting period from policy commencement.
+Section 6.1 Room rent limits: Eligible room category is a single private room; proportionate deductions apply for room upgrades.
+Schedule A Procedure limits: Prosthesis and implant costs are payable up to INR 25,000 per hospitalization.
+Schedule N Network hospitals: CityCare Hospital.
+Exclusions: Cosmetic treatment and services not medically necessary are excluded.
