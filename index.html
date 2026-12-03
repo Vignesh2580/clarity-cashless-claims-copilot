@@ -268,6 +268,8 @@
     .analysis-banner.needs-review { border-color:#f0dfc0; background:#fff9ed; }
     .analysis-banner strong { display:block; margin-bottom:3px; color:#344f49; }
     .analysis-banner small { flex:0 0 auto; color:#718078; text-align:right; font-size:9px; }
+    .hosted-preview-banner { margin-bottom:16px; padding:11px 13px; border:1px solid #d5e8df; border-radius:9px; background:#edf7f1; color:#45645a; font-size:10px; line-height:1.5; }
+    .hosted-preview-banner strong { display:block; margin-bottom:2px; color:#26715e; }
     .ai-reviewer-brief { padding:13px; border:1px solid #d5e9df; border-radius:9px; background:#f4faf6; }
     .ai-reviewer-brief.unavailable { border-color:#ecdcbf; background:#fffaf0; }
     .ai-reviewer-brief h3 { margin:0; font-size:11px; }
@@ -469,6 +471,8 @@
       color:#d5e0dc;
     }
     html[data-theme="dark"] .analysis-banner.needs-review { background:#383222; border-color:#625333; }
+    html[data-theme="dark"] .hosted-preview-banner { background:#1d302d; border-color:#38564b; color:#b5c3bf; }
+    html[data-theme="dark"] .hosted-preview-banner strong { color:#a9dfca; }
     html[data-theme="dark"] .analysis-banner strong,
     html[data-theme="dark"] .audit-row strong,
     html[data-theme="dark"] .audit-row.red strong { color:#e4ece8; }
@@ -548,6 +552,7 @@
     let files = structuredClone(defaultFiles);
     let selectedId = claims[0] ? claims[0].id : null;
     let backendOnline = false;
+    let staticDemoMode = location.hostname.endsWith(".github.io") || new URLSearchParams(location.search).get("mode")==="static";
     let aiInfo = null;
     let currentPage = "overview";
     let searchQuery = "";
@@ -586,6 +591,7 @@
       applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
     }
     async function api(path, payload) {
+      if(staticDemoMode) return staticDemoApi(path,payload);
       const options = payload === undefined ? { method:"GET" } : { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(payload) };
       const response = await fetch(path, options);
       let data;
@@ -593,7 +599,61 @@
       if (!response.ok) throw new Error(data.error || `Local service error (${response.status}).`);
       return data;
     }
+    function staticDemoApi(path,payload) {
+      if(path==="/api/claims"&&payload===undefined)return structuredClone(claims);
+      if(path==="/api/files"&&payload===undefined)return structuredClone(files);
+      if(path==="/api/initialize"&&payload)return {claims:structuredClone(claims),files:structuredClone(files),ai:{provider:"static-demo",available:false,mode:"Static synthetic preview; no live AI"}};
+      if(path==="/api/reset"&&payload) {
+        claims=structuredClone(seedClaims);
+        files=[];
+        selectedId=claims[0]?.id||null;
+        return {claims:structuredClone(claims),files:[]};
+      }
+      if(path==="/api/claims"&&payload) {
+        const name=String(payload.name||"").trim();
+        const procedure=String(payload.procedure||"").trim();
+        const hospital=String(payload.hospital||"").trim();
+        const amount=Number(payload.amount);
+        if(!name||!procedure||!hospital||!Number.isFinite(amount)||amount<=0)throw new Error("Enter a patient, procedure, hospital and a valid positive amount.");
+        const initials=name.split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase();
+        const claim={id:`CLM-DEMO-${Date.now().toString().slice(-6)}`,name,initials,procedure,hospital,city:"Demo",date:new Date().toLocaleDateString("en-IN"),amount,status:"In review",owner:"Medical reviewer",pending:"Upload claim packet and review eligibility",delay:"New demo claim — awaiting supporting documents",confidence:55,policy:"HealthSecure Plus",member:"Demo member",admission:"",discharge:"",docs:[],missing:["Discharge summary","Itemized bill","Investigation reports"],anomalies:[],clauses:[],activity:[{text:"Claim created in this browser-only static preview.",time:new Date().toLocaleString()}],analysis:null,extracted:{patientName:name,hospital,procedure,claimedAmount:amount,lineItems:[]},documentExtracts:[]};
+        claims.unshift(claim);
+        selectedId=claim.id;
+        return structuredClone(claim);
+      }
+      const reviewMatch=path.match(/^\/api\/claims\/([^/]+)\/review$/);
+      if(reviewMatch&&payload) {
+        const claim=claims.find(item=>item.id===decodeURIComponent(reviewMatch[1]));
+        if(!claim)throw new Error("Claim not found.");
+        const actions={
+          approve:{status:"Approved",owner:"Settlement team",pending:"Payment processing",delay:"Reviewer decision recorded"},
+          query:{status:"Query raised",owner:"Hospital billing desk",pending:claim.missing.length?`Upload ${claim.missing[0].toLowerCase()}`:"Respond to reviewer query",delay:"Waiting for hospital response"},
+          reject:{status:"Rejected",owner:"Claims team",pending:"Claim closed",delay:"Reviewer decision recorded"}
+        };
+        const update=actions[payload.action];
+        if(!update)throw new Error("Action must be approve, query, or reject.");
+        Object.assign(claim,update);
+        const note=String(payload.note||"").trim();
+        claim.activity.unshift({text:`Reviewer ${payload.action} decision recorded.${note?` Note: ${note}`:""}`,time:new Date().toLocaleString()});
+        return structuredClone(claim);
+      }
+      if(path==="/api/analyze")throw new Error("Document uploads are disabled in the hosted preview. Use the included synthetic packet or run the local backend.");
+      throw new Error("This action is unavailable in the hosted preview.");
+    }
+    function initializeStaticDemo() {
+      claims=structuredClone(seedClaims);
+      files=[];
+      selectedId=claims[0]?.id||null;
+      aiInfo={provider:"static-demo",available:false,mode:"Static synthetic preview; no live AI"};
+      backendOnline=true;
+      updateEngineStatus();
+      render();
+    }
     async function initializeBackend() {
+      if(staticDemoMode) {
+        initializeStaticDemo();
+        return;
+      }
       try {
         const health = await api("/api/health");
         const initial = await api("/api/initialize", { claims:seedClaims, files:defaultFiles });
@@ -621,6 +681,7 @@
       render();
     }
     function getAiRuntimeStatus() {
+      if(staticDemoMode)return {label:"Static demo · no live AI",description:"GitHub Pages runs a browser-only synthetic preview. No AI calls, document uploads, or insurer decisions are made here.",state:"pending"};
       if (aiInfo?.provider === "openai") {
         if (!aiInfo.configured) return { label:"OpenAI not configured", description:"Add an API key to enable optional OpenAI assistance. Local extraction and rules remain active.", state:"error" };
         if (!aiInfo.documentSharingAllowed) return { label:"OpenAI sharing disabled", description:"OpenAI is configured, but document sharing is disabled. Uploaded text stays local.", state:"pending" };
@@ -685,7 +746,8 @@
       if (currentPage==="policy") renderPolicy();
     }
     function pageHeader(kicker,title,subtitle,actions="") {
-      return `<div class="page-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;
+      const preview=staticDemoMode?`<div class="hosted-preview-banner"><strong>GitHub Pages interactive preview · synthetic data only</strong>Browser-only sample workflow. Uploads and live AI are disabled; changes are not saved to an insurer system. Run <code>run-demo.ps1</code> locally for the full backend.</div>`:"";
+      return `${preview}<div class="page-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;
     }
     function renderOverview() {
       const aiStatus=getAiRuntimeStatus();
@@ -706,7 +768,7 @@
         </section>
         <div class="dashboard-grid">
           <section class="panel">
-            <div class="panel-head"><div><div class="panel-title">Recent claims</div><div class="panel-subtitle">A live view of the latest claim activity</div></div><button class="text-link" onclick="setPage('claims')">View all claims →</button></div>
+            <div class="panel-head"><div><div class="panel-title">Recent claims</div><div class="panel-subtitle">${staticDemoMode?"Synthetic sample claims · changes stay in this browser":"A live view of the latest claim activity"}</div></div><button class="text-link" onclick="setPage('claims')">View all claims →</button></div>
             <div style="overflow:auto"><table class="claims-table"><thead><tr><th>Patient</th><th>Procedure</th><th>Hospital</th><th>Claim amount</th><th>Status</th><th>Updated</th></tr></thead><tbody>${rows}</tbody></table></div>
           </section>
           <aside class="side-stack">
@@ -762,7 +824,7 @@
           <section><div class="detail-section-title">${evidenceTitle} <small>${ruleSignal}</small></div>${clauses}</section>
           ${medicalNecessity}
           ${c.guideline?`<section><div class="detail-section-title">Length-of-stay screen <small>Illustrative table only · not a clinical guideline</small></div>${guidelineBody}</section>`:""}
-          <section><div class="detail-section-title">Documents <small>${c.docs.length} received · ${c.missing.length} missing</small></div><div class="doc-grid">${docs}${missing}</div>${attachedFilesHtml(c.id)}${c.missing.length?`<button class="btn small" style="margin-top:8px" onclick="setPage('documents')">${icon("upload")} Upload missing documents</button>`:""}</section>
+          <section><div class="detail-section-title">Documents <small>${c.docs.length} received · ${c.missing.length} missing</small></div><div class="doc-grid">${docs}${missing}</div>${attachedFilesHtml(c.id)}${c.missing.length?`<button class="btn small" style="margin-top:8px" onclick="setPage('documents')">${icon(staticDemoMode?"file":"upload")} ${staticDemoMode?"View document packet":"Upload missing documents"}</button>`:""}</section>
           <section class="patient-card"><div class="detail-section-title">Patient update preview <small>Plain-language status</small></div><div class="patient-copy">${patientUpdate(c)}</div></section>
           <section><div class="detail-section-title">Billing audit <small>Local rule checks</small></div>${anomalies}</section>
           <section class="review-box"><div class="review-head"><strong>Human reviewer decision</strong><span class="confidence">${c.analysis?`Rule signal ${c.confidence}/100`:"Awaiting analysis"}</span></div><p><strong>Why this needs review:</strong> ${c.status==="Approved"?"A reviewer recorded approval after checking the evidence.":c.anomalies.length?`${c.anomalies[0].title}. ${c.pending} before a final decision.`:c.missing.length?`${c.missing.length} supporting document${c.missing.length===1?" is":"s are"} missing.`:"Policy and clinical evidence still need human verification."} ${c.analysis?"The rule signal is a demo heuristic, not a medical or coverage probability. ":""}Automated checks never make the final decision.</p><textarea class="reviewer-note" id="reviewer-note" aria-label="Reviewer note" placeholder="Add a note for the audit trail (optional)..."></textarea><div class="review-actions"><button class="btn soft" onclick="reviewAction('approve')">${icon("check")} Approve</button><button class="btn" onclick="reviewAction('query')">${icon("clock")} Query hospital</button><button class="btn danger" onclick="reviewAction('reject')">Reject</button></div></section>
@@ -819,15 +881,25 @@
       const claimPicker=`<select class="select" aria-label="Claim to analyze" onchange="selectAnalysisClaim(this.value)">${claims.map(c=>`<option value="${escapeHtml(c.id)}" ${c.id===selected?.id?"selected":""}>${escapeHtml(c.name)} · ${escapeHtml(c.id)}</option>`).join("")}</select>`;
       const analysisState=selected?.analysis?(selected.analysis.humanReviewRequired?"Human review required":"Checks complete · reviewer decides"):"Not analyzed yet";
       const aiStatus=getAiRuntimeStatus();
+      const uploadZone=staticDemoMode?`<div class="upload-zone"><div><div class="upload-icon">${icon("file",21)}</div><strong>Hosted preview uses synthetic sample files only</strong><p>Real file uploads and AI processing are disabled on GitHub Pages.</p><button class="btn primary small" onclick="loadSamplePacket()">${icon("spark")} Load synthetic packet</button></div></div>`:`<div class="upload-zone" id="upload-zone" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFiles(event)"><div><div class="upload-icon">${icon("upload",21)}</div><strong>${analysisInProgress?"Extracting fields and running checks…":"Drop the selected claim’s packet here"}</strong><p>Originals are saved only in this local demo so reviewers can reopen them.</p><button class="btn primary small" ${analysisInProgress?"disabled":""} onclick="document.getElementById('file-input').click()">${icon("upload")} Browse files</button></div></div>`;
+      const transparency=staticDemoMode?"GitHub Pages displays a fixed synthetic analysis fixture. No live AI model is called and no uploaded documents are sent anywhere. For real document extraction and optional AI assistance, run the local backend.":aiInfo?.provider==="openai"&&aiInfo.available?`${escapeHtml(aiStatus.description)} When enabled, upload text is sent to OpenAI for candidate extraction and reviewer assistance; final decisions remain human.`:aiInfo?.provider==="ollama"&&aiInfo.available?`Ollama ${escapeHtml(aiInfo.model)} runs locally. AI-filled fields are identified per file; deterministic checks remain separate.`:aiInfo?.provider==="openai"?`${escapeHtml(aiStatus.description)}`:`${escapeHtml(aiStatus.description)} Local parsing and rules still work.`;
       content.innerHTML=`${pageHeader("Step 1 · Document intake","Analyze a claim packet","Choose a claim, upload its documents or run the synthetic sample. After analysis, the app opens the review screen.",`<button class="btn soft" ${analysisInProgress?"disabled":""} onclick="loadSamplePacket()">${icon("spark")} ${analysisInProgress?"Analyzing packet…":"Analyze sample packet"}</button><button class="btn" onclick="setPage('claims')">${icon("file")} Claims queue</button>`)}
         <div class="docs-layout"><section class="panel"><div class="panel-head"><div><div class="panel-title">Upload documents for</div><div class="panel-subtitle">PDF, DOCX, XLSX, TXT, CSV or image · 20 MB per file</div></div>${claimPicker}</div>
-          <div class="upload-zone" id="upload-zone" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFiles(event)"><div><div class="upload-icon">${icon("upload",21)}</div><strong>${analysisInProgress?"Extracting fields and running checks…":"Drop the selected claim’s packet here"}</strong><p>Originals are saved only in this local demo so reviewers can reopen them.</p><button class="btn primary small" ${analysisInProgress?"disabled":""} onclick="document.getElementById('file-input').click()">${icon("upload")} Browse files</button></div></div>
+          ${uploadZone}
           <div class="file-list-heading"><div class="panel-title">Saved original uploads · ${selectedFiles.length}</div><div class="panel-subtitle">Select Preview to reopen a file, or download the original.</div></div><div class="file-list">${fileRows||`<div class="empty">No uploaded files for this claim yet. Run the sample packet or browse files.</div>`}</div></section>
-          <aside class="panel"><div class="panel-head"><div><div class="panel-title">Extracted claim fields</div><div class="panel-subtitle">${escapeHtml(selected?.id||"Select a claim")} · ${escapeHtml(analysisState)}</div></div><span class="status ${selected?.analysis?.humanReviewRequired?"review":"processing"}">${selected?.analysis?"Analysis saved":"Awaiting upload"}</span></div><div class="extract-list">${extracts}</div><div class="ai-transparency"><strong>AI transparency:</strong> ${aiInfo?.provider==="openai"&&aiInfo.available?`${escapeHtml(aiStatus.description)} When enabled, upload text is sent to OpenAI for candidate extraction and reviewer assistance; final decisions remain human.`:aiInfo?.provider==="ollama"&&aiInfo.available?`Ollama ${escapeHtml(aiInfo.model)} runs locally. AI-filled fields are identified per file; deterministic checks remain separate.`:aiInfo?.provider==="openai"?`${escapeHtml(aiStatus.description)}`:`${escapeHtml(aiStatus.description)} Local parsing and rules still work.`} Dates are normalized only when unambiguous. Original uploads remain local and can be reopened below.</div></aside></div>`;
+          <aside class="panel"><div class="panel-head"><div><div class="panel-title">Extracted claim fields</div><div class="panel-subtitle">${escapeHtml(selected?.id||"Select a claim")} · ${escapeHtml(analysisState)}</div></div><span class="status ${selected?.analysis?.humanReviewRequired?"review":"processing"}">${selected?.analysis?"Analysis saved":"Awaiting upload"}</span></div><div class="extract-list">${extracts}</div><div class="ai-transparency"><strong>AI transparency:</strong> ${transparency} Dates are normalized only when unambiguous. Original uploads remain local and can be reopened below.</div></aside></div>`;
     }
     async function openFilePreview(id) {
       const file=files.find(f=>String(f.id)===String(id));
       if(!file?.id){showToast("The original upload is not available in local storage.");return;}
+      if(staticDemoMode) {
+        const text=file.contentText||"No preview is available for this synthetic sample.";
+        const dataUrl=`data:${file.contentType||"text/plain"};charset=utf-8,${encodeURIComponent(text)}`;
+        const uploaded=file.uploadedAt?new Date(file.uploadedAt).toLocaleString():(file.time||"Unknown date");
+        openModal(file.name,`<p>${escapeHtml(file.type)} · ${escapeHtml(file.size||"")} · Sample file · ${escapeHtml(uploaded)}</p><pre class="document-preview-text">${escapeHtml(text)}</pre>`,`<a class="btn" href="${dataUrl}" download="${escapeHtml(file.name)}">Download sample</a><button class="btn primary" onclick="closeModal()">Done</button>`);
+        document.querySelector(".modal")?.classList.add("document-modal");
+        return;
+      }
       const url=`/api/files/${encodeURIComponent(file.id)}/content`;
       const extension=file.name.split(".").pop().toLowerCase();
       const contentType=String(file.contentType||"");
@@ -893,7 +965,7 @@
         const c=await api("/api/claims",{name,procedure,hospital,amount});
         selectedId=c.id;
         closeModal(); await refreshData(); setPage("claims");
-        showToast("Claim created and saved by the local backend. Upload its packet to analyze it.");
+        showToast(staticDemoMode?"Synthetic claim created in this browser preview; it will not persist after reload.":"Claim created and saved by the local backend. Upload its packet to analyze it.");
       } catch(error) { showToast(`Could not create claim: ${error.message}`); }
     }
     async function reviewAction(action) {
@@ -902,16 +974,16 @@
       try {
         await api(`/api/claims/${encodeURIComponent(c.id)}/review`,{action,note});
         await refreshData();
-        showToast(`Claim ${action==="query"?"query sent":action==="approve"?"approved":"rejected"} — status and audit trail saved.`);
+        showToast(staticDemoMode?`Demo ${action==="query"?"query recorded":action==="approve"?"approval recorded":"rejection recorded"} in this browser only.`:`Claim ${action==="query"?"query sent":action==="approve"?"approved":"rejected"} — status and audit trail saved.`);
       } catch(error) { showToast(`Reviewer action failed: ${error.message}`); }
     }
     function openHelp(){openModal("About this demo",`<p><strong>Clarity Claims Copilot</strong> runs its API and data store locally on your machine. Original uploads are kept under the local, Git-ignored data folder so reviewers can reopen them.</p><p><strong>AI note:</strong> OpenAI can extract candidate fields and prepare a reviewer-only evidence brief when configured. Uploaded text leaves this device only after you set an API key and explicitly enable document sharing. Local rules remain separate; AI never approves, denies, determines coverage, or decides medical necessity.</p><p><strong>Document support:</strong> text-based PDFs and common office/text files are parsed locally. Scanned PDFs can be OCR’d when Poppler and Tesseract are installed; unreadable files remain available for manual review.</p><p><strong>Boundaries:</strong> policy wording and length-of-stay examples are synthetic. A policy text match is not a coverage promise, and the stay table is not medical guidance. Use synthetic data only unless your organization has approved external processing.</p>`,`<button class="btn primary" onclick="closeModal()">Got it</button>`);}
-    function openResetDemo(){openModal("Reset sample data",`<p>This restores the original synthetic claims and document list in the local backend.</p>`,`<button class="btn" onclick="closeModal()">Cancel</button><button class="btn danger" onclick="resetDemo()">Reset data</button>`);}
+    function openResetDemo(){openModal("Reset sample data",`<p>${staticDemoMode?"This restores the original synthetic claims in this browser preview.":"This restores the original synthetic claims and document list in the local backend."}</p>`,`<button class="btn" onclick="closeModal()">Cancel</button><button class="btn danger" onclick="resetDemo()">Reset data</button>`);}
     async function resetDemo(){
       try {
         const data=await api("/api/reset",{claims:seedClaims,files:defaultFiles});
         claims=data.claims;files=data.files;selectedId=claims[0]?.id||null;
-        closeModal();render();showToast("Sample claims and server-side demo data restored.");
+        closeModal();render();showToast(staticDemoMode?"Synthetic sample claims restored in this browser preview.":"Sample claims and server-side demo data restored.");
       } catch(error) { showToast(`Could not reset demo data: ${error.message}`); }
     }
     function dragOver(event){event.preventDefault();document.getElementById("upload-zone")?.classList.add("dragover");}
@@ -944,6 +1016,7 @@
       }
     }
     async function handleFiles(list) {
+      if(staticDemoMode){showToast("Uploads are disabled in the hosted preview. Use the included synthetic packet or run the local backend.");return;}
       const accepted=Array.from(list);
       if(!accepted.length)return;
       const unsupported=accepted.filter(file=>!/\.(pdf|txt|md|csv|json|docx|xlsx|png|jpe?g|webp|tiff?)$/i.test(file.name));
@@ -958,6 +1031,20 @@
       try {
         if(claims.some(c=>c.id==="CLM-2026-0418")) { selectedId="CLM-2026-0418"; renderDocuments(); }
         const names=["Priya_Nair_Discharge_Summary.txt","Priya_Nair_Final_Itemized_Bill.csv","Priya_Nair_Investigation_Report.txt","HealthSecure_Plus_Policy_Wording.txt"];
+        if(staticDemoMode) {
+          analysisInProgress=true;
+          renderDocuments();
+          const documents=await Promise.all(names.map(async name=>{
+            const sampleUrl=location.hostname==="127.0.0.1"||location.hostname==="localhost"?`/samples/${encodeURIComponent(name)}`:new URL(`sample-documents/${encodeURIComponent(name)}`,document.baseURI);
+            const response=await fetch(sampleUrl);
+            if(!response.ok)throw new Error(`Could not load sample document ${name}.`);
+            return {name,text:await response.text()};
+          }));
+          applyStaticSamplePacket(documents);
+          setPage("claims");
+          showToast("Loaded the synthetic sample fixture. No live AI or backend analysis ran.");
+          return;
+        }
         const payloads=await Promise.all(names.map(async name=>{
           const response=await fetch(`/samples/${name}`);
           if(!response.ok) throw new Error(`Could not load sample document ${name}.`);
@@ -966,6 +1053,49 @@
         }));
         await submitUploads(payloads);
       } catch(error) { showToast(`Sample packet failed: ${error.message}`); }
+      finally {
+        analysisInProgress=false;
+        if(staticDemoMode&&currentPage==="documents")renderDocuments();
+      }
+    }
+    function applyStaticSamplePacket(documents) {
+      const claim=claims.find(item=>item.id==="CLM-2026-0418");
+      if(!claim)throw new Error("The synthetic sample claim is missing.");
+      const byName=new Map(documents.map(doc=>[doc.name,doc.text]));
+      const policyText=byName.get("HealthSecure_Plus_Policy_Wording.txt")||"";
+      claim.docs=["Discharge summary","Itemized bill","Investigation reports","Policy wording"];
+      claim.missing=["Final pharmacy bill"];
+      claim.anomalies=[
+        {title:"Possible duplicate charge",detail:"Hospital consumables appears twice on the itemized bill (₹200 repeated line). Verify the charge before settlement.",type:"red"},
+        {title:"Pharmacy bill not attached",detail:"₹8,400 in pharmacy charges need a separate itemized pharmacy invoice before settlement.",type:"warn"}
+      ];
+      claim.clauses=[
+        {title:"Cataract procedure benefit",text:"Cataract surgery is covered as a day-care procedure when medically indicated and performed at a network hospital.",ref:"Section 4.2 · Day-care treatments",state:"Covered"},
+        {title:"Network hospital",text:"CityCare Hospital is listed in the uploaded network schedule.",ref:"Schedule N · Network hospitals",state:"Matched"},
+        {title:"Specific waiting period",text:"Cataract procedures are subject to a 24-month waiting period from policy commencement.",ref:"Section 3.4 · Specific waiting periods",state:"Satisfied",dateEvidence:"Policy start: 01 Jan 2024 · Admission: 16 Apr 2026 · More than 24 months elapsed."},
+        {title:"Room rent limits",text:"Eligible room category is a single private room; proportionate deductions apply for room upgrades.",ref:"Section 6.1 · Room rent limits",state:"Review required"},
+        {title:"Lens / implant limit",text:"Prosthesis and implant costs are payable up to INR 25,000 per hospitalization.",ref:"Schedule A · Procedure limits",state:"Within limit"}
+      ];
+      claim.extracted={patientName:"Priya Nair",hospital:"CityCare Hospital",procedure:"Cataract surgery",diagnosis:"Age-related cataract, left eye",admissionDate:"16 Apr 2026",dischargeDate:"18 Apr 2026",policyStartDate:"01 Jan 2024",claimedAmount:68400,policyName:"HealthSecure Plus",policyNumber:null,lineItems:[{description:"Surgeon fee",amount:21800},{description:"Operation theatre",amount:12000},{description:"Intraocular lens",amount:18000},{description:"Room charges",amount:7800},{description:"Pharmacy",amount:8400},{description:"Hospital consumables",amount:200},{description:"Hospital consumables",amount:200}]};
+      claim.documentExtracts=documents.map(doc=>({name:doc.name,fieldSources:doc.name.includes("Discharge")?{patientName:doc.name,procedure:doc.name,hospital:doc.name,admissionDate:doc.name,dischargeDate:doc.name,policyStartDate:doc.name}:doc.name.includes("Bill")?{claimedAmount:doc.name,lineItems:doc.name}:doc.name.includes("Policy")?{policyName:doc.name}: {},textPreview:doc.text.slice(0,1200)}));
+      claim.policyText=policyText;
+      claim.guideline={procedure:"Cataract surgery",actualDays:2,expectedDays:"1–3",status:"Within reference range",dateEvidence:"Admission: 16 Apr 2026 · Discharge: 18 Apr 2026. Illustrative reference only, not a clinical guideline."};
+      claim.medicalNecessity={status:"Clinical reviewer verification required",evidence:["Age-related cataract, left eye","Phacoemulsification with intraocular lens implantation","Stable for discharge"],source:"Packet evidence is shown for reviewer assessment; this demo has no validated clinical guideline."};
+      claim.analysis={humanReviewRequired:true,analyzedAt:new Date().toISOString(),notices:["Static preview uses a prebuilt synthetic analysis fixture; no live AI request was made."]};
+      claim.confidence=63;
+      claim.owner="Medical reviewer";
+      claim.pending="Review clinical evidence and duplicate charge";
+      claim.delay="Pharmacy invoice missing; human review pending";
+      claim.status="In review";
+      claim.activity=[
+        {text:"Synthetic sample packet loaded in the browser-only preview; no live model call was made.",time:new Date().toLocaleString()},
+        {text:"Sample documents include a repeated consumables line and a missing pharmacy invoice.",time:"Synthetic fixture"}
+      ];
+      files=documents.map((doc,index)=>{
+        const contentType=doc.name.endsWith(".csv")?"text/csv":"text/plain";
+        const type=contentType==="text/csv"?"CSV document":"Text document";
+        return {id:`static-sample-${index}`,claim:claim.id,name:doc.name,type,contentType,size:`${new Blob([doc.text]).size} bytes`,uploadedAt:new Date().toISOString(),parseStatus:"Included synthetic fixture · no live extraction",contentText:doc.text};
+      });
     }
     document.getElementById("file-input").addEventListener("change",event=>{handleFiles(event.target.files).catch(error=>showToast(error.message));event.target.value="";});
     document.querySelectorAll(".nav-item").forEach(el=>el.addEventListener("click",()=>setPage(el.dataset.page)));

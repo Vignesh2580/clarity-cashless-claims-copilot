@@ -90,20 +90,15 @@ Likely judge questions:
 
 `sample-documents/` contains the synthetic discharge summary, itemized bill, investigation report, and policy wording used by **Run guided demo**. The intentionally repeated hospital-consumables charge demonstrates duplicate-line review.
 
-## Publish to GitHub
+## GitHub repository and Pages preview
 
-Install Git and create an empty GitHub repository. Then run from this folder, replacing the remote URL:
+The source is published at [Vignesh2580/clarity-cashless-claims-copilot](https://github.com/Vignesh2580/clarity-cashless-claims-copilot). A GitHub Actions workflow publishes only `index.html` and the synthetic `sample-documents/` folder to GitHub Pages. After Pages is enabled for GitHub Actions in the repository settings, the preview is available at:
 
-```powershell
-git init
-git add .gitignore index.html server.ps1 run-demo.ps1 load-env.ps1 README.md sample-documents
-git commit -m "Build local claims copilot demo"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
-git push -u origin main
-```
+`https://vignesh2580.github.io/clarity-cashless-claims-copilot/`
 
-The local `data/` folder is ignored. Never commit real claim packets, patient details, credentials, or insurer documents.
+The hosted preview is an interactive, browser-only walkthrough with fixed synthetic example results. It does not run the PowerShell API, perform live document extraction, make OpenAI/Ollama requests, accept real uploads, or persist reviewer changes. The UI labels these boundaries. For real file analysis, optional AI assistance, and persistent claim/audit state, run `.\run-demo.ps1` locally as described above.
+
+The GitHub Pages workflow intentionally excludes the backend, environment templates, and local data. Never publish real claim packets, patient details, credentials, or insurer documents.
 
 ## Production boundary
 
